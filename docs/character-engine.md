@@ -27,7 +27,7 @@ The autonomous scheduler chooses weighted idle behaviors. Walking is excluded wh
 
 The transparent WPF window is assigned a native polygonal window region that approximates the visible dachshund silhouette. This keeps empty corners outside the window's input region so normal desktop clicks are less likely to be intercepted.
 
-The region is fixed to the initial 480 x 280 character layout. If the character proportions or rendering dimensions change, update `MainWindow.DogRegion` alongside the artwork.
+The region is built for the 480 x 280 character layout and mirrors when the dachshund turns around. During a roll, a temporary centered ellipse keeps the rotating pose inside the input/visible region. If character proportions or rendering dimensions change, update `MainWindow.DogRegion` and the rolling ellipse alongside the artwork.
 
 ## Planned next character-art pass
 
