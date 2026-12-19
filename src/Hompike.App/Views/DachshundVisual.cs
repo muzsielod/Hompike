@@ -65,7 +65,7 @@ public sealed class DachshundVisual : Viewport3D
     {
         var rootTransform = new Transform3DGroup();
         rootTransform.Children.Add(new ScaleTransform3D(
-            1, frame.BodySquash, 1, new Point3D(0, 1.0, 0)));
+            new Vector3D(1, frame.BodySquash, 1), new Point3D(0, 1.0, 0)));
         rootTransform.Children.Add(new RotateTransform3D(
             new AxisAngleRotation3D(new Vector3D(1, 0, 0), frame.BodyRotation),
             new Point3D(0, 1.0, 0)));
@@ -83,7 +83,7 @@ public sealed class DachshundVisual : Viewport3D
         foreach (var eye in _eyes)
         {
             eye.Group.Transform = new ScaleTransform3D(
-                1, frame.EyesClosed ? 0.12 : 1, 1, eye.Center);
+                new Vector3D(1, frame.EyesClosed ? 0.12 : 1, 1), eye.Center);
         }
 
         for (var i = 0; i < _legs.Count; i++)
