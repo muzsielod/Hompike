@@ -55,7 +55,6 @@ public sealed class DachshundVisual : FrameworkElement
         Width = 480;
         Height = 280;
         SnapsToDevicePixels = true;
-        RenderOptions.SetBitmapScalingMode(this, BitmapScalingMode.HighQuality);
     }
 
     public void SetFrame(CharacterFrame frame)
@@ -74,6 +73,9 @@ public sealed class DachshundVisual : FrameworkElement
         dc.PushTransform(new ScaleTransform(sx, sy));
         dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(24, 0, 0, 0)), null, new Point(240, 263), 175, 6);
 
+        // Face the direction of travel while keeping the desktop window stationary
+        // around the character's center.
+        dc.PushTransform(new ScaleTransform(_frame.FacingDirection, 1, 240, 140));
         dc.PushTransform(new RotateTransform(_frame.BodyRotation, 242, 157));
         dc.PushTransform(new ScaleTransform(1, _frame.BodySquash, 242, 178));
         dc.PushTransform(new TranslateTransform(0, _frame.BodyBob));
@@ -93,6 +95,7 @@ public sealed class DachshundVisual : FrameworkElement
         dc.Pop(); // body bob
         dc.Pop(); // body squash
         dc.Pop(); // body roll
+        dc.Pop(); // facing direction
         dc.Pop(); // scale
 
         if (_frame.ShowSleepZ)
@@ -174,9 +177,9 @@ public sealed class DachshundVisual : FrameworkElement
         dc.Pop();
     }
 
-    private static void DrawSleepZ(DrawingContext dc)
+    private void DrawSleepZ(DrawingContext dc)
     {
-        var dpi = VisualTreeHelper.GetDpi(Application.Current.MainWindow ?? new FrameworkElement()).PixelsPerDip;
+        var dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
         var text = new FormattedText(
             "z  Z",
             CultureInfo.CurrentUICulture,
