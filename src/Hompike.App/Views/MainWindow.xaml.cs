@@ -151,10 +151,10 @@ public partial class MainWindow : Window
         var hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
         var dpi = System.Windows.Media.VisualTreeHelper.GetDpi(this).DpiScaleX;
         var region = CreateEllipticRgn(
-            (int)Math.Round(55 * dpi),
-            (int)Math.Round(19 * dpi),
-            (int)Math.Round(187 * dpi),
-            (int)Math.Round(126 * dpi));
+            (int)Math.Round(2 * dpi),
+            (int)Math.Round(1 * dpi),
+            (int)Math.Round(238 * dpi),
+            (int)Math.Round(139 * dpi));
 
         if (region != IntPtr.Zero && SetWindowRgn(hwnd, region, true) == 0)
             DeleteObject(region);
