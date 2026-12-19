@@ -13,12 +13,13 @@
         ShowActivated="False"
         Topmost="True"
         Loaded="Window_Loaded"
-        SourceInitialized="Window_SourceInitialized"
         Closing="Window_Closing">
-    <Grid Background="Transparent">
+    <Grid Background="Transparent" ClipToBounds="False">
         <local:DachshundVisual x:Name="Dog"
                                Width="240"
                                Height="140"
+                               HorizontalAlignment="Stretch"
+                               VerticalAlignment="Stretch"
                                MouseEnter="Dog_MouseEnter"
                                MouseLeave="Dog_MouseLeave"
                                MouseMove="Dog_MouseMove"

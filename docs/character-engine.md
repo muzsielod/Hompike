@@ -5,11 +5,19 @@
 - `CharacterEngine` owns autonomous state transitions, timers, movement intent, and mouse reactions.
 - `CharacterFrame` is an immutable render snapshot.
 - `DachshundVisual` is a WPF `Viewport3D` with a procedural mesh model, specular materials and directional lighting.
-- `MainWindow` owns desktop placement, the native shaped window region, input, and system-tray integration.
+- `MainWindow` owns desktop placement, input, and system-tray integration.
 
 The character is built from lit ellipsoid meshes for the elongated torso, shoulder, head, muzzle, ears, four short legs, paws, eyes and tail. The model's long axis is X. Rolling rotates around that same X axis, tilting the dachshund onto its side and back upright; it does not rotate end over end.
 
 No external 3D library, downloaded model, or runtime network access is required.
+
+## Why the native window shape was removed
+
+The earlier native `SetWindowRgn` polygon was inherited from the flat illustration. It clipped the 3D projection to the old 2D silhouette, hiding the torso, head and tail. The native region has been removed. The transparent window now renders the complete viewport, and WPF 3D hit-testing handles interaction with the visible model.
+
+## Proportions and camera
+
+The torso is now longer and narrower, with reduced vertical and lateral radii. The skull and ears are smaller relative to the muzzle, and four short legs have separately modeled upper limbs and tan paws. A shallow three-quarter camera angle preserves depth while revealing the far-side legs.
 
 ## States
 
@@ -25,12 +33,6 @@ No external 3D library, downloaded model, or runtime network access is required.
 
 The autonomous scheduler chooses weighted idle behaviors. Walking is excluded when wandering is paused. Mouse entry and clicks temporarily override the current state. The tray menu's **Preview animation** submenu exposes every state directly.
 
-## Desktop rendering
-
-The transparent WPF window is 240 x 140 device-independent units, approximately half the previous 480 x 280 footprint. The perspective camera frames the low, elongated body and preserves room around the paws and ears.
-
-A native polygonal window region approximates the visible dog silhouette and mirrors when the dachshund changes direction. During the side roll, a temporary ellipse gives the rotated 3D pose an appropriate hit-test region. If the character proportions or window size change, update `MainWindow.DogRegion` and the rolling ellipse alongside the model.
-
 ## Current visual scope
 
-The 3D dog is procedural prototype artwork. It establishes real volume, lighting, coat highlights and the correct body-axis roll. The next art pass can refine anatomical proportions and add more expressive independent ear, jaw and shoulder movement without changing the state machine.
+The 3D dog remains procedural prototype artwork. This pass corrects the clipped viewport and overly bulky body proportions. Further refinement can adjust anatomy and expressive ear, jaw and shoulder movement without changing the state machine.

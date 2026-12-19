@@ -14,7 +14,7 @@ The application uses a transparent, always-on-top WPF 3D companion window with a
 - Rolling
 - Reacting to the mouse
 
-The character is a procedural 3D model with an elongated low body, short legs, glossy black coat, tan eyebrows and muzzle/leg markings, floppy ears, brown eyes, and a tiny, barely visible pale fleck on the crown between the ears.
+The character is a procedural 3D model with an elongated, low and narrow body, short legs, smooth black coat, tan eyebrows and muzzle/leg markings, floppy ears, brown eyes, and a tiny, barely visible pale fleck on the crown between the ears.
 
 The 3D model is built from WPF mesh geometry and lit materials. The roll animation rotates around the dog's long body axis so it leans onto its side and returns upright, rather than performing an end-over-end flip.
 
@@ -29,9 +29,9 @@ The 3D model is built from WPF mesh geometry and lit materials. The roll animati
 
 ## Features in this stage
 
-- Borderless transparent 240 x 140 desktop window (half the previous footprint)
+- Borderless transparent 240 x 140 desktop window
 - Always-on-top 3D character
-- Native shaped window region, limiting mouse interaction to the dog silhouette
+- Complete 3D viewport with no stale native window-region clipping
 - Autonomous idle behavior and randomized state transitions
 - Walking movement constrained to the primary monitor's work area
 - Mouse tracking, greeting reaction, and petting reaction
