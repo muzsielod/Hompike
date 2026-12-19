@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Threading;
 using Microsoft.Win32;
 using Forms = System.Windows.Forms;
 using Drawing = System.Drawing;
@@ -202,7 +203,10 @@ public partial class MainWindow : Window
         {
             var executable = Environment.ProcessPath;
             if (!string.IsNullOrWhiteSpace(executable))
-                runKey.SetValue(valueName, $"\\"{executable}\\" --background");
+            {
+                var quote = (char)34;
+                runKey.SetValue(valueName, quote + executable + quote + " --background");
+            }
         }
         else
         {
@@ -239,10 +243,16 @@ public partial class MainWindow : Window
     }
 
     [StructLayout(LayoutKind.Sequential)]
-    private readonly struct NativePoint(int x, int y)
+    private struct NativePoint
     {
-        public readonly int X = x;
-        public readonly int Y = y;
+        public int X;
+        public int Y;
+
+        public NativePoint(int x, int y)
+        {
+            X = x;
+            Y = y;
+        }
     }
 
     [DllImport("gdi32.dll", SetLastError = true)]
