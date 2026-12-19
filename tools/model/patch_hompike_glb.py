@@ -211,13 +211,15 @@ CLIPS={"Standing":(3.2,pose_idle),"Walking":(1.15,pose_walk),"Sitting":(2.0,pose
 
 def pose_groom(t):
     a={b[0]:0.0 for b in BONES}
-    # Supported crouch and gentle C-shaped back flex. Keep the muzzle oriented
-    # toward the rear flank, but limit total neck/head rotation to avoid inversion.
+    # Supported crouch: round the back and lower the chest while the neck flexes.
+    # Head yaw turns the muzzle toward the rear flank; pitch remains modest so
+    # the skull stays upright rather than rolling upside down.
     a['spine_rear']=-8.0+1.0*math.sin(t*1.7)
     a['spine_mid']=20.0+1.5*math.sin(t*1.7+0.4)
     a['chest']=10.0+1.0*math.sin(t*1.7+0.8)
-    a['neck']=-74.0+2.5*math.sin(t*2.6)
-    a['head']=-55.0+5.0*math.sin(t*5.2)
+    a['neck']=-35.0+2.5*math.sin(t*2.6)
+    a['head']=-15.0+4.0*math.sin(t*5.2)
+    a['head_yaw']=-145.0+4.0*math.sin(t*3.1)
     a['ear_near']=9+5.0*math.sin(t*4.1)
     a['ear_far']=-7-4.0*math.sin(t*4.1)
     # Front feet remain planted. Rear joints flex slightly to support the curl.
@@ -269,6 +271,32 @@ replace_once(
 
     animations.append({"name":clip_name,"samplers":samplers,"channels":channels})''',
 "grooming head/tongue animation channels")
+
+replace_once(
+'''def qz(deg):
+    a=math.radians(deg)*0.5
+    return [0.0,0.0,math.sin(a),math.cos(a)]''',
+'''def qz(deg):
+    a=math.radians(deg)*0.5
+    return [0.0,0.0,math.sin(a),math.cos(a)]
+
+def qzy(pitch_deg,yaw_deg):
+    # Compose local yaw around Y with a modest pitch around Z (glTF x,y,z,w).
+    p=math.radians(pitch_deg)*0.5
+    y=math.radians(yaw_deg)*0.5
+    sp,cp=math.sin(p),math.cos(p)
+    sy,cy=math.sin(y),math.cos(y)
+    return [-sp*sy,cp*sy,sp*cy,cp*cy]''', "3D grooming head rotation")
+
+replace_once(
+'''        for t in times:
+            pose,_=fn(float(t)); quats.extend(qz(pose[bone_name]))''',
+'''        for t in times:
+            pose,_=fn(float(t))
+            if clip_name=="Grooming" and bone_name=="head":
+                quats.extend(qzy(pose[bone_name],pose.get("head_yaw",0.0)))
+            else:
+                quats.extend(qz(pose[bone_name]))''', "grooming yaw animation")
 
 path.write_text(source, encoding="utf-8")
 print("Patched", path, "with", len(source.splitlines()), "lines")
