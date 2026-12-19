@@ -34,6 +34,14 @@ jobs:
       - name: Generate the rigged dachshund asset
         run: python tools/model/generate_hompike_glb.py
 
+      - name: Upload generated model for visual diagnostics
+        uses: actions/upload-artifact@v4
+        with:
+          name: Hompike-model-review
+          path: tools/model/hompike.glb
+          if-no-files-found: error
+          retention-days: 1
+
       - name: Install .NET 10 SDK
         uses: actions/setup-dotnet@v4
         with:
