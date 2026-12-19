@@ -13,5 +13,7 @@ public enum CharacterState
     Digging,
     Stretching,
     ShakeOff,
-    EarScratch
+    EarScratch,
+    Pee,
+    Poop
 }
