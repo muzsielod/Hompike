@@ -611,8 +611,11 @@ replace_once(
 build_connected_body_and_legs()''', "connected torso and legs")
 
 replace_once(
-'''for kind,side in [("front",1),("front",-1),("hind",1),("hind",-1)]:''',
-'''for kind,side in []:''', "remove separate limb surfaces")
+'''# Each leg is built from two overlapping, independently weighted segments plus
+# a paw. The elbow/hock cap overlaps both segments so no seam opens during bends.
+for kind,side in [("front",1),("front",-1),("hind",1),("hind",-1)]:''',
+'''# Separate leg shells are disabled; all four limbs are part of the unified SDF surface.
+for kind,side in []:''', "remove separate limb surfaces")
 
 path.write_text(source, encoding="utf-8")
 print("Patched", path, "with", len(source.splitlines()), "lines")
