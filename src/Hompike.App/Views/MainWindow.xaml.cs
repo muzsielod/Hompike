@@ -96,7 +96,7 @@ public partial class MainWindow : Window
     {
         var workArea = SystemParameters.WorkArea;
         Left = Math.Max(workArea.Left, workArea.Right - Width - 12);
-        Top = Math.Max(workArea.Top, workArea.Bottom - Height - 4;
+        Top = Math.Max(workArea.Top, workArea.Bottom - Height - 4);
 
         _engine.Start();
 
