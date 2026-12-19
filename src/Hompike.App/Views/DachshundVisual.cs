@@ -18,6 +18,7 @@ public sealed class DachshundVisual : Viewport3D
     private readonly Model3DGroup _dog = new();
     private readonly Model3DGroup _head = new();
     private readonly Model3DGroup _tail = new();
+    private readonly Model3DGroup _nose = new();
     private readonly List<(Model3DGroup Group, Point3D Pivot, bool Front)> _legs = new();
     private readonly List<(Model3DGroup Group, Point3D Center)> _eyes = new();
 
@@ -65,6 +66,8 @@ public sealed class DachshundVisual : Viewport3D
     {
         var rootTransform = new Transform3DGroup();
         rootTransform.Children.Add(new ScaleTransform3D(
+            new Vector3D(frame.FacingDirection, 1, 1), new Point3D(0, 1.0, 0)));
+        rootTransform.Children.Add(new ScaleTransform3D(
             new Vector3D(1, frame.BodySquash, 1), new Point3D(0, 1.0, 0)));
         rootTransform.Children.Add(new RotateTransform3D(
             new AxisAngleRotation3D(new Vector3D(1, 0, 0), frame.BodyRotation),
@@ -79,6 +82,10 @@ public sealed class DachshundVisual : Viewport3D
         _tail.Transform = new RotateTransform3D(
             new AxisAngleRotation3D(new Vector3D(0, 0, 1), frame.TailAngle),
             new Point3D(-1.62, 1.13, 0));
+
+        _nose.Transform = new ScaleTransform3D(
+            new Vector3D(frame.NosePulse, frame.NosePulse, frame.NosePulse),
+            new Point3D(2.70, 1.26, 0));
 
         foreach (var eye in _eyes)
         {
@@ -136,12 +143,13 @@ public sealed class DachshundVisual : Viewport3D
         AddEllipsoid(_head, new Point3D(2.05, 1.83, -0.34), 0.16, 0.075, 0.095, _tanLight);
         AddEllipsoid(_head, new Point3D(2.18, 1.22, 0), 0.59, 0.34, 0.47, _tan);
         AddEllipsoid(_head, new Point3D(2.43, 1.17, 0), 0.34, 0.245, 0.34, _tanLight);
-        AddEllipsoid(_head, new Point3D(2.70, 1.26, 0), 0.17, 0.145, 0.205, _nose);
+        AddEllipsoid(_nose, new Point3D(2.70, 1.26, 0), 0.17, 0.145, 0.205, _nose);
 
         // Two nostrils and a soft lower lip detail.
-        AddEllipsoid(_head, new Point3D(2.82, 1.30, 0.095), 0.035, 0.028, 0.035, _eyeSocket);
-        AddEllipsoid(_head, new Point3D(2.82, 1.30, -0.095), 0.035, 0.028, 0.035, _eyeSocket);
+        AddEllipsoid(_nose, new Point3D(2.82, 1.30, 0.095), 0.035, 0.028, 0.035, _eyeSocket);
+        AddEllipsoid(_nose, new Point3D(2.82, 1.30, -0.095), 0.035, 0.028, 0.035, _eyeSocket);
         AddEllipsoid(_head, new Point3D(2.47, 0.99, 0), 0.20, 0.055, 0.20, _tan);
+        _head.Children.Add(_nose);
 
         BuildEye(2.00, 1.61, 0.535);
         BuildEye(2.00, 1.61, -0.535);
