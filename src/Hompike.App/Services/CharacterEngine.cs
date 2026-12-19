@@ -5,6 +5,10 @@ using Hompike.App.Domain;
 
 namespace Hompike.App.Services;
 
+/// <summary>
+/// Owns autonomous behavior and state transitions. It knows nothing about WPF visuals
+/// or the desktop window, which keeps character logic independently testable.
+/// </summary>
 public sealed class CharacterEngine : IDisposable
 {
     private readonly DispatcherTimer _timer;
@@ -45,20 +49,23 @@ public sealed class CharacterEngine : IDisposable
     }
 
     public void ReverseDirection() => _direction *= -1;
+
     public void TrackPointer(double normalizedHorizontalPosition) =>
         _lookDirection = Math.Clamp(normalizedHorizontalPosition, -1, 1);
+
     public void PointerLeft() => _lookDirection *= 0.35;
-    public void ReactToMouse() => EnterState(CharacterState.MouseReaction, 1.45);
-    public void Pet() => EnterState(CharacterState.MouseReaction, 2.15);
+
+    public void ReactToMouse() => EnterState(CharacterState.MouseReaction, 1.8);
+
+    public void Pet() => EnterState(CharacterState.MouseReaction, 2.4);
 
     public void PreviewState(CharacterState state)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         var duration = state switch
         {
-            CharacterState.Rolling => 2.2,
             CharacterState.Sleeping => 5.5,
-            CharacterState.MouseReaction => 2.1,
+            CharacterState.MouseReaction => 2.4,
             _ => 4.0
         };
         EnterState(state, duration);
@@ -70,11 +77,13 @@ public sealed class CharacterEngine : IDisposable
         var now = Stopwatch.GetTimestamp();
         var delta = Math.Clamp(Stopwatch.GetElapsedTime(_lastTimestamp, now).TotalSeconds, 0, 0.1);
         _lastTimestamp = now;
+
         if (delta <= 0)
             return;
 
         _phase += delta;
         _stateAge += delta;
+
         if (_stateAge >= _stateDuration)
             ChooseNextState();
 
@@ -84,18 +93,17 @@ public sealed class CharacterEngine : IDisposable
     private void ChooseNextState()
     {
         var value = Random.Shared.NextDouble();
-        if (_movementEnabled && value < 0.25)
+
+        if (_movementEnabled && value < 0.22)
             EnterState(CharacterState.Walking);
-        else if (value < 0.45)
+        else if (value < 0.43)
             EnterState(CharacterState.Sitting);
-        else if (value < 0.64)
+        else if (value < 0.62)
             EnterState(CharacterState.Sniffing);
-        else if (value < 0.79)
+        else if (value < 0.77)
             EnterState(CharacterState.Sleeping);
-        else if (value < 0.90)
-            EnterState(CharacterState.Standing);
         else
-            EnterState(CharacterState.Rolling);
+            EnterState(CharacterState.Standing);
     }
 
     private void EnterState(CharacterState state, double? duration = null)
@@ -104,13 +112,12 @@ public sealed class CharacterEngine : IDisposable
         _stateAge = 0;
         _stateDuration = duration ?? state switch
         {
-            CharacterState.Standing => Random.Shared.NextDouble() * 2.5 + 2.0,
-            CharacterState.Walking => Random.Shared.NextDouble() * 4.0 + 4.0,
-            CharacterState.Sitting => Random.Shared.NextDouble() * 2.0 + 2.5,
+            CharacterState.Standing => Random.Shared.NextDouble() * 3.5 + 3.0,
+            CharacterState.Walking => Random.Shared.NextDouble() * 2.4 + 3.4,
+            CharacterState.Sitting => Random.Shared.NextDouble() * 2.5 + 3.0,
             CharacterState.Sleeping => Random.Shared.NextDouble() * 6.0 + 7.0,
-            CharacterState.Sniffing => Random.Shared.NextDouble() * 1.8 + 1.8,
-            CharacterState.Rolling => Random.Shared.NextDouble() * 0.6 + 1.5,
-            CharacterState.MouseReaction => 1.45,
+            CharacterState.Sniffing => Random.Shared.NextDouble() * 1.4 + 1.8,
+            CharacterState.MouseReaction => 1.8,
             _ => 3.0
         };
     }
@@ -119,10 +126,11 @@ public sealed class CharacterEngine : IDisposable
     {
         var t = _stateAge;
         var bodyBob = 0.0;
-        var bodyRotation = 0.0;
-        var headAngle = _lookDirection * 5.0;
-        var tailAngle = Math.Sin(_phase * 3.2) * 5.0;
-        var legSwing = 0.0;
+        var headAngle = _lookDirection * 4.0;
+        var earAngle = 0.0;
+        var tailAngle = 2.0;
+        var frontLegSwing = 0.0;
+        var hindLegSwing = 0.0;
         var bodySquash = 1.0;
         var nosePulse = 1.0;
         var horizontalDelta = 0.0;
@@ -132,73 +140,91 @@ public sealed class CharacterEngine : IDisposable
         switch (State)
         {
             case CharacterState.Standing:
-                bodyBob = Math.Sin(_phase * 2.1) * 1.2;
-                tailAngle = Math.Sin(_phase * 4.4) * 8.0;
-                eyesClosed = Math.Sin(_phase * 1.7) > 0.995;
+                // Quiet breathing, an occasional blink and a relaxed tail.
+                bodyBob = 0.20 + Math.Sin(_phase * 1.7) * 0.22;
+                headAngle = _lookDirection * 4.0 + Math.Sin(_phase * 0.8) * 0.7;
+                earAngle = Math.Sin(_phase * 1.2) * 1.2;
+                tailAngle = 3.0 + Math.Sin(_phase * 1.5) * 3.5;
+                eyesClosed = Math.Sin(_phase * 0.9) > 0.998;
                 break;
 
             case CharacterState.Walking:
-                bodyBob = Math.Abs(Math.Sin(t * 8.2)) * 3.4;
-                bodyRotation = Math.Sin(t * 8.2) * 1.1;
-                tailAngle = Math.Sin(t * 7.0) * 15.0;
-                legSwing = Math.Sin(t * 8.2) * 22.0;
-                horizontalDelta = _movementEnabled ? _direction * 38.0 * delta : 0;
+                // A slow diagonal four-beat/trot cycle. Near and far legs are
+                // mirrored by the renderer to create diagonal footfall pairs.
+                var gait = t * 7.0;
+                var stride = Math.Sin(gait);
+                bodyBob = 0.35 + (0.5 - 0.5 * Math.Cos(gait * 2.0)) * 0.72;
+                headAngle = -1.0 + _lookDirection * 3.5 + Math.Sin(gait + 0.45) * 1.3;
+                earAngle = Math.Sin(gait + 1.0) * 3.5;
+                tailAngle = 5.0 + Math.Sin(gait * 0.72 + 0.5) * 10.0;
+                frontLegSwing = stride * 17.0;
+                hindLegSwing = -stride * 19.0;
+                horizontalDelta = _movementEnabled ? _direction * 27.0 * delta : 0;
                 break;
 
             case CharacterState.Sitting:
-                bodyBob = 2.0 + Math.Sin(t * 2.5) * 0.8;
-                bodySquash = 0.94;
-                headAngle = -4.0 + _lookDirection * 3.5;
-                tailAngle = Math.Sin(t * 5.0) * 5.0;
-                legSwing = 7.0;
+                bodyBob = 0.25 + Math.Sin(t * 1.8) * 0.18;
+                bodySquash = 0.95;
+                headAngle = -3.0 + _lookDirection * 3.0;
+                earAngle = Math.Sin(t * 1.4) * 1.0;
+                tailAngle = 2.0 + Math.Sin(t * 2.2) * 3.0;
+                hindLegSwing = 5.0;
                 break;
 
             case CharacterState.Sleeping:
-                bodyBob = 3.0 + Math.Sin(t * 1.8) * 2.4;
-                bodySquash = 0.96;
-                headAngle = 9.0;
+                // Slow, low-amplitude breathing; no rhythmic whole-body bounce.
+                bodyBob = 0.35 + Math.Sin(t * 1.45) * 0.42;
+                bodySquash = 0.97;
+                headAngle = 7.0 + Math.Sin(t * 0.7) * 1.0;
+                earAngle = Math.Sin(t * 0.55) * 0.8;
+                tailAngle = 1.0 + Math.Sin(t * 0.5) * 1.5;
                 eyesClosed = true;
-                showSleepZ = t % 2.8 < 1.9;
-                tailAngle = Math.Sin(t * 0.8) * 2.0;
-                legSwing = 8.0;
+                showSleepZ = t % 3.2 < 2.0;
+                frontLegSwing = 4.0;
+                hindLegSwing = 6.0;
                 break;
 
             case CharacterState.Sniffing:
-                bodyBob = Math.Sin(t * 8.5) * 0.8;
-                headAngle = 8.0 + Math.Sin(t * 8.0) * 2.2;
-                nosePulse = 1.0 + Math.Sin(t * 10.0) * 0.055;
-                tailAngle = Math.Sin(t * 2.2) * 3.0;
-                break;
-
-            case CharacterState.Rolling:
-                // Roll onto the dog's side and back around its long axis (X).
-                // Never complete an end-over-end 360-degree flip.
-                var progress = Math.Clamp(t / _stateDuration, 0, 1);
-                var smoothRoll = Math.Sin(Math.PI * progress);
-                bodyRotation = 82.0 * smoothRoll;
-                bodyBob = Math.Sin(t * 7.0) * 1.5;
-                tailAngle = Math.Sin(t * 9.0) * 18.0;
-                legSwing = Math.Sin(t * 10.0) * 28.0;
+                // The nose dips toward the floor; pulses are deliberately subtle.
+                bodyBob = 0.18 + Math.Sin(t * 4.2) * 0.22;
+                headAngle = -5.0 + Math.Sin(t * 4.8) * 2.0 + _lookDirection * 2.0;
+                earAngle = Math.Sin(t * 4.0 + 0.8) * 2.0;
+                nosePulse = 1.0 + Math.Sin(t * 7.5) * 0.035;
+                tailAngle = 2.0 + Math.Sin(t * 1.3) * 2.0;
                 break;
 
             case CharacterState.MouseReaction:
-                bodyBob = Math.Abs(Math.Sin(t * 9.0)) * 2.5;
-                headAngle = -7.0 + _lookDirection * 5.0 + Math.Sin(t * 7.0) * 2.0;
-                tailAngle = Math.Sin(t * 15.0) * 25.0;
-                legSwing = Math.Sin(t * 9.0) * 3.0;
+                // A curious head turn and a brief, irregular tail wag.
+                bodyBob = 0.22 + Math.Abs(Math.Sin(t * 4.0)) * 0.55;
+                headAngle = -2.0 + _lookDirection * 5.0 + Math.Sin(t * 3.8) * 1.6;
+                earAngle = Math.Sin(t * 6.0) * 4.0;
+                tailAngle = 4.0 + Math.Sin(t * 9.0) * 15.0;
+                frontLegSwing = Math.Sin(t * 4.0) * 3.0;
+                hindLegSwing = Math.Sin(t * 4.0 + 0.5) * 2.0;
                 break;
         }
 
         FrameUpdated?.Invoke(new CharacterFrame(
-            State, bodyBob, bodyRotation, headAngle, tailAngle, legSwing,
-            bodySquash, 1.0, nosePulse, horizontalDelta, _direction,
-            eyesClosed, showSleepZ));
+            State,
+            bodyBob,
+            headAngle,
+            earAngle,
+            tailAngle,
+            frontLegSwing,
+            hindLegSwing,
+            bodySquash,
+            nosePulse,
+            horizontalDelta,
+            _direction,
+            eyesClosed,
+            showSleepZ));
     }
 
     public void Dispose()
     {
         if (_disposed)
             return;
+
         _disposed = true;
         _timer.Stop();
         _timer.Tick -= OnTick;

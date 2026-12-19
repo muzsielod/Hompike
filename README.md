@@ -4,19 +4,18 @@ Hompike is a lightweight Windows 11 desktop companion featuring an original blac
 
 ## Current milestone
 
-The application uses a transparent, always-on-top WPF 3D companion window with an autonomous character engine and seven states:
+The application uses a transparent, always-on-top WPF 3D companion window with an autonomous character engine and six states:
 
 - Standing
 - Walking
 - Sitting
 - Sleeping
 - Sniffing
-- Rolling
 - Reacting to the mouse
 
 The character is a procedural 3D model with an elongated, low and narrow body, short legs, smooth black coat, tan eyebrows and muzzle/leg markings, floppy ears, brown eyes, and a tiny, barely visible pale fleck on the crown between the ears.
 
-The 3D model is built from WPF mesh geometry and lit materials. The roll animation rotates around the dog's long body axis so it leans onto its side and returns upright, rather than performing an end-over-end flip.
+The 3D model is built from WPF mesh geometry and lit materials. The current animation work focuses on a calmer, more natural gait, subtle ear and head follow-through, and a longer tapered tail. Rolling is intentionally removed for now.
 
 ## Technology
 
@@ -35,7 +34,7 @@ The 3D model is built from WPF mesh geometry and lit materials. The roll animati
 - Autonomous idle behavior and randomized state transitions
 - Walking movement constrained to the primary monitor's work area
 - Mouse tracking, greeting reaction, and petting reaction
-- System-tray menu to pause wandering, preview each of the seven animations, hide temporarily, enable startup, show, or exit
+- System-tray menu to pause wandering, preview each current animation, hide temporarily, enable startup, show, or exit
 - Optional Windows startup registration (off by default)
 - Settings persisted under `%LOCALAPPDATA%\Hompike`
 
