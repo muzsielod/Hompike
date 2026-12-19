@@ -1,221 +1,289 @@
 using System;
-using System.Globalization;
+using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Media;
+using System.Windows.Media.Media3D;
 using Hompike.App.Domain;
-using Brush = System.Windows.Media.Brush;
-using Brushes = System.Windows.Media.Brushes;
-using Pen = System.Windows.Media.Pen;
 
 namespace Hompike.App.Views;
 
 /// <summary>
-/// Lightweight vector artwork for the first character-engine milestone.
-/// All parts are drawn independently so their movement can be animated without
-/// introducing image assets or runtime dependencies.
+/// A small, procedural 3D smooth-coated dachshund.
+/// The body is modeled along the X axis; rolling rotates around that long axis,
+/// so the dog leans onto its side instead of tumbling end over end.
 /// </summary>
-public sealed class DachshundVisual : FrameworkElement
+public sealed class DachshundVisual : Viewport3D
 {
-    private CharacterFrame _frame = new(CharacterState.Standing, 0, 0, 0, 0, 0, 1, 1, 1, 0, 1, false, false);
+    private readonly Model3DGroup _scene = new();
+    private readonly Model3DGroup _dog = new();
+    private readonly Model3DGroup _head = new();
+    private readonly Model3DGroup _tail = new();
+    private readonly List<(Model3DGroup Group, Point3D Pivot, bool Front)> _legs = new();
+    private readonly List<(Model3DGroup Group, Point3D Center)> _eyes = new();
 
-    private static readonly Brush Coat = Gradient("#111319", "#30333A", "#08090D");
-    private static readonly Brush CoatLight = Gradient("#343740", "#17191F");
-    private static readonly Brush EarCoat = Gradient("#292B31", "#08090C");
-    private static readonly Brush Tan = Gradient("#D18A4B", "#9E592B");
-    private static readonly Brush TanLight = Gradient("#E4A05C", "#B66A35");
-    private static readonly Brush NoseBrush = Gradient("#27282B", "#050506");
-    private static readonly Brush EyeBrush = Gradient("#A96A37", "#4A2618");
-    private static readonly Pen Outline = new(new SolidColorBrush(Color.FromRgb(8, 8, 10)), 2.2);
-    private static readonly Pen FineDark = new(new SolidColorBrush(Color.FromRgb(62, 35, 25)), 1.0);
-    private static readonly Pen WhiskerPen = new(new SolidColorBrush(Color.FromArgb(130, 224, 192, 164)), 0.65);
-
-    private static readonly Geometry Tail = Path("M 88,148 C 62,150 45,134 25,137 C 34,155 53,165 84,163");
-    private static readonly Geometry Body = Path("M 78,131 C 91,96 135,80 202,80 C 263,78 313,88 344,112 C 365,128 371,158 359,181 C 347,205 311,216 264,214 L 133,207 C 91,204 68,186 66,159 C 65,147 69,137 78,131 Z");
-    private static readonly Geometry Chest = Path("M 326,139 C 344,139 358,153 356,174 C 352,191 338,204 315,208 C 324,187 324,164 326,139 Z");
-    private static readonly Geometry HindLegA = Path("M 117,174 C 113,194 105,214 105,234 C 104,247 115,253 131,250 C 145,248 149,240 140,231 L 135,218 L 151,180 Z");
-    private static readonly Geometry HindLegB = Path("M 160,174 C 159,195 154,214 155,233 C 155,245 167,251 182,247 C 194,243 196,235 187,227 L 180,212 L 194,179 Z");
-    private static readonly Geometry FrontLegA = Path("M 321,165 C 318,187 315,214 318,237 C 320,251 333,256 349,251 C 361,247 363,238 354,228 L 348,212 L 360,171 Z");
-    private static readonly Geometry FrontLegB = Path("M 358,164 C 357,187 359,214 365,237 C 368,250 382,253 397,246 C 407,241 405,232 395,224 L 389,207 L 397,170 Z");
-    private static readonly Geometry Head = Path("M 333,48 C 349,29 382,23 408,34 C 435,45 448,70 440,99 C 433,127 408,145 380,142 C 352,138 328,116 324,88 C 322,72 326,57 333,48 Z");
-    private static readonly Geometry EarLeft = Path("M 341,56 C 321,54 307,72 310,100 C 312,128 322,155 336,158 C 350,157 355,132 355,105 L 357,73 Z");
-    private static readonly Geometry EarRight = Path("M 411,49 C 432,47 451,62 454,88 C 457,111 451,137 438,143 C 425,146 414,127 410,103 Z");
-    private static readonly Geometry Muzzle = Path("M 345,94 C 358,102 373,101 389,93 C 406,87 423,96 427,111 C 424,132 405,146 383,142 C 360,138 347,120 345,94 Z");
-    private static readonly Geometry Nose = Path("M 416,101 C 423,95 437,97 441,105 C 445,114 436,122 424,120 C 414,118 410,108 416,101 Z");
-    private static readonly Geometry BrowLeft = new EllipseGeometry(new Point(359, 63), 9, 4.5);
-    private static readonly Geometry BrowRight = new EllipseGeometry(new Point(402, 61), 9, 4.5);
-    private static readonly Geometry EyeLeft = new EllipseGeometry(new Point(360, 79), 7.2, 9.1);
-    private static readonly Geometry EyeRight = new EllipseGeometry(new Point(400, 77), 7.2, 9.1);
-
-    static DachshundVisual()
-    {
-        BrowLeft.Freeze();
-        BrowRight.Freeze();
-        EyeLeft.Freeze();
-        EyeRight.Freeze();
-    }
+    private readonly Material _coat = CreateMaterial(Color.FromRgb(20, 22, 28), 0.58);
+    private readonly Material _coatLight = CreateMaterial(Color.FromRgb(44, 47, 55), 0.42);
+    private readonly Material _earCoat = CreateMaterial(Color.FromRgb(13, 14, 18), 0.44);
+    private readonly Material _tan = CreateMaterial(Color.FromRgb(185, 112, 58), 0.28);
+    private readonly Material _tanLight = CreateMaterial(Color.FromRgb(207, 137, 79), 0.24);
+    private readonly Material _nose = CreateMaterial(Color.FromRgb(18, 19, 22), 0.9);
+    private readonly Material _eyeSocket = CreateMaterial(Color.FromRgb(7, 8, 10), 0.5);
+    private readonly Material _iris = CreateMaterial(Color.FromRgb(112, 66, 35), 0.62);
+    private readonly Material _pupil = CreateMaterial(Color.FromRgb(3, 4, 6), 0.8);
+    private readonly Material _shine = CreateMaterial(Color.FromRgb(247, 239, 226), 0.12);
+    private readonly Material _claw = CreateMaterial(Color.FromRgb(48, 36, 30), 0.34);
+    private readonly Material _shadow = CreateMaterial(Color.FromArgb(72, 10, 11, 15), 0.02);
+    private readonly Material _fleck = CreateMaterial(Color.FromArgb(145, 226, 218, 204), 0.08);
 
     public DachshundVisual()
     {
-        Width = 480;
-        Height = 280;
-        SnapsToDevicePixels = true;
+        ClipToBounds = true;
+        IsHitTestVisible = true;
+        Camera = new PerspectiveCamera(
+            new Point3D(2.15, 2.65, 9.3),
+            new Vector3D(-2.15, -1.65, -9.3),
+            new Vector3D(0, 1, 0),
+            22);
+
+        _scene.Children.Add(new AmbientLight(Color.FromRgb(118, 121, 130)));
+        _scene.Children.Add(new DirectionalLight(Color.FromRgb(255, 246, 232), new Vector3D(-1.8, -3.2, -4.5)));
+        _scene.Children.Add(new DirectionalLight(Color.FromRgb(105, 121, 155), new Vector3D(3, -1, 2)));
+
+        // A soft contact shadow stays on the desktop while the dog rolls.
+        AddEllipsoid(_scene, new Point3D(0.05, 0.012, 0), 2.05, 0.028, 0.56, _shadow);
+
+        BuildBody();
+        BuildTail();
+        BuildHead();
+        BuildLegs();
+
+        _scene.Children.Add(_dog);
+        Children.Add(new ModelVisual3D { Content = _scene });
     }
 
     public void SetFrame(CharacterFrame frame)
     {
-        _frame = frame;
-        InvalidateVisual();
-    }
+        var rootTransform = new Transform3DGroup();
+        rootTransform.Children.Add(new ScaleTransform3D(
+            1, frame.BodySquash, 1, new Point3D(0, 1.0, 0)));
+        rootTransform.Children.Add(new RotateTransform3D(
+            new AxisAngleRotation3D(new Vector3D(1, 0, 0), frame.BodyRotation),
+            new Point3D(0, 1.0, 0)));
+        rootTransform.Children.Add(new TranslateTransform3D(0, frame.BodyBob * 0.009, 0));
+        _dog.Transform = rootTransform;
 
-    protected override void OnRender(DrawingContext dc)
-    {
-        base.OnRender(dc);
+        _head.Transform = new RotateTransform3D(
+            new AxisAngleRotation3D(new Vector3D(0, 0, 1), frame.HeadAngle),
+            new Point3D(1.62, 1.48, 0));
 
-        var sx = ActualWidth > 0 ? ActualWidth / 480.0 : 1.0;
-        var sy = ActualHeight > 0 ? ActualHeight / 280.0 : 1.0;
+        _tail.Transform = new RotateTransform3D(
+            new AxisAngleRotation3D(new Vector3D(0, 0, 1), frame.TailAngle),
+            new Point3D(-1.62, 1.13, 0));
 
-        dc.PushTransform(new ScaleTransform(sx, sy));
-        dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(24, 0, 0, 0)), null, new Point(240, 263), 175, 6);
-
-        // Face the direction of travel while keeping the desktop window stationary
-        // around the character's center.
-        dc.PushTransform(new ScaleTransform(_frame.FacingDirection, 1, 240, 140));
-        dc.PushTransform(new ScaleTransform(_frame.OverallScale, _frame.OverallScale, 240, 140));
-        dc.PushTransform(new RotateTransform(_frame.BodyRotation, 242, 157));
-        dc.PushTransform(new ScaleTransform(1, _frame.BodySquash, 242, 178));
-        dc.PushTransform(new TranslateTransform(0, _frame.BodyBob));
-
-        DrawTail(dc);
-        DrawLeg(dc, HindLegA, 128, 183, -_frame.LegSwing * 0.55);
-        DrawLeg(dc, HindLegB, 177, 182, _frame.LegSwing * 0.55);
-        DrawLeg(dc, FrontLegA, 339, 178, _frame.LegSwing);
-        DrawLeg(dc, FrontLegB, 380, 178, -_frame.LegSwing);
-
-        dc.DrawGeometry(Coat, Outline, Body);
-        dc.DrawGeometry(Tan, null, Chest);
-        dc.DrawGeometry(CoatLight, null, Path("M 107,113 C 151,89 225,89 283,98 C 238,96 169,106 119,139 Z"));
-
-        DrawHead(dc);
-
-        dc.Pop(); // body bob
-        dc.Pop(); // body squash
-        dc.Pop(); // body roll
-        dc.Pop(); // roll size
-        dc.Pop(); // facing direction
-        dc.Pop(); // scale
-
-        if (_frame.ShowSleepZ)
-            DrawSleepZ(dc);
-    }
-
-    private void DrawTail(DrawingContext dc)
-    {
-        dc.PushTransform(new RotateTransform(_frame.TailAngle, 87, 153));
-        var pen = new Pen(CoatLight, 13) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
-        dc.DrawGeometry(null, pen, Tail);
-        dc.Pop();
-    }
-
-    private static void DrawLeg(DrawingContext dc, Geometry geometry, double pivotX, double pivotY, double angle)
-    {
-        dc.PushTransform(new RotateTransform(angle, pivotX, pivotY));
-        dc.DrawGeometry(Coat, Outline, geometry);
-
-        var pawX = pivotX;
-        var pawY = 246.0;
-        dc.DrawEllipse(Tan, null, new Point(pawX, pawY), 16, 8.5);
-        dc.DrawLine(FineDark, new Point(pawX - 6, pawY - 1), new Point(pawX - 6, pawY + 4));
-        dc.DrawLine(FineDark, new Point(pawX + 1, pawY - 2), new Point(pawX + 1, pawY + 4));
-        dc.DrawLine(FineDark, new Point(pawX + 8, pawY - 1), new Point(pawX + 8, pawY + 3));
-        dc.Pop();
-    }
-
-    private void DrawHead(DrawingContext dc)
-    {
-        dc.PushTransform(new RotateTransform(_frame.HeadAngle, 380, 100));
-
-        dc.PushTransform(new RotateTransform(-_frame.TailAngle * 0.18, 336, 83));
-        dc.DrawGeometry(EarCoat, Outline, EarLeft);
-        dc.Pop();
-
-        dc.PushTransform(new RotateTransform(_frame.TailAngle * 0.16, 432, 83));
-        dc.DrawGeometry(EarCoat, Outline, EarRight);
-        dc.Pop();
-
-        dc.DrawGeometry(Coat, Outline, Head);
-        dc.DrawGeometry(Tan, null, BrowLeft);
-        dc.DrawGeometry(Tan, null, BrowRight);
-
-        dc.DrawEllipse(new SolidColorBrush(Color.FromRgb(8, 9, 12)), null, new Point(360, 80), 9.5, 11.5);
-        dc.DrawEllipse(new SolidColorBrush(Color.FromRgb(8, 9, 12)), null, new Point(400, 78), 9.5, 11.5);
-
-        if (_frame.EyesClosed)
+        foreach (var eye in _eyes)
         {
-            var closedPen = new Pen(new SolidColorBrush(Color.FromRgb(27, 16, 14)), 2.5);
-            dc.DrawLine(closedPen, new Point(353, 80), new Point(367, 80));
-            dc.DrawLine(closedPen, new Point(393, 78), new Point(407, 78));
-        }
-        else
-        {
-            dc.DrawGeometry(EyeBrush, null, EyeLeft);
-            dc.DrawGeometry(EyeBrush, null, EyeRight);
-            dc.DrawEllipse(Brushes.Black, null, new Point(361, 80), 3.1, 5.1);
-            dc.DrawEllipse(Brushes.Black, null, new Point(401, 78), 3.1, 5.1);
-            dc.DrawEllipse(Brushes.White, null, new Point(358, 76), 2.1, 2.4);
-            dc.DrawEllipse(Brushes.White, null, new Point(398, 74), 2.1, 2.4);
+            eye.Group.Transform = new ScaleTransform3D(
+                1, frame.EyesClosed ? 0.12 : 1, 1, eye.Center);
         }
 
-        dc.DrawGeometry(TanLight, null, Muzzle);
-        dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(55, 246, 175, 113)), null, new Point(382, 124), 18, 10);
-
-        dc.PushTransform(new ScaleTransform(_frame.NosePulse, _frame.NosePulse, 429, 109));
-        dc.DrawGeometry(NoseBrush, Outline, Nose);
-        dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(125, 255, 255, 255)), null, new Point(424, 103), 2.8, 1.5);
-        dc.Pop();
-
-        dc.DrawLine(WhiskerPen, new Point(414, 120), new Point(445, 126));
-        dc.DrawLine(WhiskerPen, new Point(412, 125), new Point(441, 137));
-        dc.DrawLine(WhiskerPen, new Point(350, 119), new Point(325, 128));
-
-        // A tiny pale hair fleck: intentionally almost invisible at desktop size.
-        dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(105, 235, 224, 210)), null, new Point(379, 31), 1.25, 0.85);
-
-        dc.Pop();
-    }
-
-    private void DrawSleepZ(DrawingContext dc)
-    {
-        var dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
-        var text = new FormattedText(
-            "z  Z",
-            CultureInfo.CurrentUICulture,
-            FlowDirection.LeftToRight,
-            new Typeface("Segoe UI"),
-            16,
-            new SolidColorBrush(Color.FromArgb(165, 90, 100, 120)),
-            dpi);
-        dc.DrawText(text, new Point(424, 31));
-    }
-
-    private static Geometry Path(string data)
-    {
-        var geometry = Geometry.Parse(data);
-        geometry.Freeze();
-        return geometry;
-    }
-
-    private static Brush Gradient(string start, string end, string? middle = null)
-    {
-        var brush = new LinearGradientBrush
+        for (var i = 0; i < _legs.Count; i++)
         {
-            StartPoint = new Point(0, 0),
-            EndPoint = new Point(1, 1)
+            var leg = _legs[i];
+            var parity = i % 2 == 0 ? 1.0 : -1.0;
+            var angle = frame.LegSwing * parity;
+
+            if (frame.State == CharacterState.Sitting && !leg.Front)
+                angle += 38.0 * parity;
+            else if (frame.State == CharacterState.Sleeping)
+                angle += 32.0 * parity;
+
+            leg.Group.Transform = new RotateTransform3D(
+                new AxisAngleRotation3D(new Vector3D(0, 0, 1), angle),
+                leg.Pivot);
+        }
+    }
+
+    private void BuildBody()
+    {
+        // Long, low rib cage and a gently raised shoulder/neck transition.
+        AddEllipsoid(_dog, new Point3D(-0.12, 1.02, 0), 1.66, 0.61, 0.66, _coat);
+        AddEllipsoid(_dog, new Point3D(0.94, 1.13, 0), 0.64, 0.61, 0.57, _coat);
+        AddEllipsoid(_dog, new Point3D(-0.15, 1.44, 0.22), 1.12, 0.105, 0.34, _coatLight);
+
+        // A small natural tan chest bib, not a large tan belly panel.
+        AddEllipsoid(_dog, new Point3D(1.19, 0.91, 0.12), 0.30, 0.43, 0.48, _tan);
+        AddEllipsoid(_dog, new Point3D(1.31, 0.77, 0.12), 0.22, 0.25, 0.38, _tanLight);
+    }
+
+    private void BuildTail()
+    {
+        AddEllipsoid(_tail, new Point3D(-1.88, 1.15, 0), 0.43, 0.135, 0.14, _coat);
+        AddEllipsoid(_tail, new Point3D(-2.20, 1.20, 0), 0.27, 0.095, 0.10, _coat);
+        AddEllipsoid(_tail, new Point3D(-2.40, 1.25, 0), 0.13, 0.062, 0.067, _coatLight);
+        _dog.Children.Add(_tail);
+    }
+
+    private void BuildHead()
+    {
+        // Ears are modeled first so they naturally emerge from behind the skull.
+        AddEllipsoid(_head, new Point3D(1.40, 1.34, 0.49), 0.25, 0.53, 0.18, _earCoat);
+        AddEllipsoid(_head, new Point3D(1.56, 1.31, -0.49), 0.24, 0.50, 0.17, _earCoat);
+
+        AddEllipsoid(_head, new Point3D(1.66, 1.52, 0), 0.76, 0.75, 0.63, _coat);
+
+        // Tan eyebrow spots and long, warm muzzle.
+        AddEllipsoid(_head, new Point3D(2.05, 1.83, 0.34), 0.16, 0.075, 0.095, _tanLight);
+        AddEllipsoid(_head, new Point3D(2.05, 1.83, -0.34), 0.16, 0.075, 0.095, _tanLight);
+        AddEllipsoid(_head, new Point3D(2.18, 1.22, 0), 0.59, 0.34, 0.47, _tan);
+        AddEllipsoid(_head, new Point3D(2.43, 1.17, 0), 0.34, 0.245, 0.34, _tanLight);
+        AddEllipsoid(_head, new Point3D(2.70, 1.26, 0), 0.17, 0.145, 0.205, _nose);
+
+        // Two nostrils and a soft lower lip detail.
+        AddEllipsoid(_head, new Point3D(2.82, 1.30, 0.095), 0.035, 0.028, 0.035, _eyeSocket);
+        AddEllipsoid(_head, new Point3D(2.82, 1.30, -0.095), 0.035, 0.028, 0.035, _eyeSocket);
+        AddEllipsoid(_head, new Point3D(2.47, 0.99, 0), 0.20, 0.055, 0.20, _tan);
+
+        BuildEye(2.00, 1.61, 0.535);
+        BuildEye(2.00, 1.61, -0.535);
+
+        // The small white crown fleck is deliberately tiny and low contrast.
+        AddEllipsoid(_head, new Point3D(1.64, 2.245, 0.17), 0.028, 0.018, 0.022, _fleck);
+
+        _dog.Children.Add(_head);
+    }
+
+    private void BuildEye(double x, double y, double z)
+    {
+        var group = new Model3DGroup();
+        var side = Math.Sign(z);
+        AddEllipsoid(group, new Point3D(x, y, z), 0.135, 0.15, 0.075, _eyeSocket);
+        AddEllipsoid(group, new Point3D(x + 0.038, y, z + side * 0.055), 0.091, 0.108, 0.052, _iris);
+        AddEllipsoid(group, new Point3D(x + 0.066, y, z + side * 0.087), 0.048, 0.073, 0.030, _pupil);
+        AddEllipsoid(group, new Point3D(x + 0.048, y + 0.040, z + side * 0.112), 0.026, 0.030, 0.018, _shine);
+        AddEllipsoid(group, new Point3D(x + 0.092, y - 0.035, z + side * 0.107), 0.012, 0.014, 0.010, _shine);
+
+        _eyes.Add((group, new Point3D(x, y, z)));
+        _head.Children.Add(group);
+    }
+
+    private void BuildLegs()
+    {
+        // Near and far legs are separate 3D limbs, with black upper coat and tan feet.
+        AddLeg(-1.12, 0.48, false);
+        AddLeg(-1.33, -0.47, false);
+        AddLeg(0.88, 0.48, true);
+        AddLeg(1.12, -0.47, true);
+    }
+
+    private void AddLeg(double x, double z, bool front)
+    {
+        var group = new Model3DGroup();
+        AddEllipsoid(group, new Point3D(x, 0.53, z), 0.22, 0.36, 0.19, _coat);
+        AddEllipsoid(group, new Point3D(x + 0.035, 0.245, z), 0.18, 0.22, 0.175, _tan);
+        AddEllipsoid(group, new Point3D(x + 0.15, 0.095, z + 0.025), 0.265, 0.105, 0.205, _tanLight);
+
+        // Tiny dark toe separations and claws give the paws definition at desktop size.
+        for (var toe = -1; toe <= 1; toe++)
+        {
+            AddEllipsoid(group,
+                new Point3D(x + 0.335, 0.11, z + toe * 0.105),
+                0.025, 0.022, 0.018, _claw);
+        }
+
+        var pivot = new Point3D(x, 0.80, z);
+        _legs.Add((group, pivot, front));
+        _dog.Children.Add(group);
+    }
+
+    private static void AddEllipsoid(
+        Model3DGroup parent,
+        Point3D center,
+        double radiusX,
+        double radiusY,
+        double radiusZ,
+        Material material)
+    {
+        var geometry = new GeometryModel3D
+        {
+            Geometry = CreateEllipsoid(center, radiusX, radiusY, radiusZ),
+            Material = material,
+            BackMaterial = material
         };
-        brush.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString(start), 0));
-        if (middle is not null)
-            brush.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString(middle), 0.48));
-        brush.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString(end), 1));
-        brush.Freeze();
-        return brush;
+        parent.Children.Add(geometry);
+    }
+
+    private static MeshGeometry3D CreateEllipsoid(
+        Point3D center,
+        double radiusX,
+        double radiusY,
+        double radiusZ)
+    {
+        const int stacks = 14;
+        const int slices = 22;
+        var mesh = new MeshGeometry3D();
+
+        for (var i = 0; i <= stacks; i++)
+        {
+            var phi = Math.PI * i / stacks;
+            var ring = Math.Sin(phi);
+            var ny = Math.Cos(phi);
+
+            for (var j = 0; j <= slices; j++)
+            {
+                var theta = 2 * Math.PI * j / slices;
+                var nx = ring * Math.Cos(theta);
+                var nz = ring * Math.Sin(theta);
+
+                mesh.Positions.Add(new Point3D(
+                    center.X + nx * radiusX,
+                    center.Y + ny * radiusY,
+                    center.Z + nz * radiusZ));
+
+                var normal = new Vector3D(
+                    nx / Math.Max(radiusX, 0.0001),
+                    ny / Math.Max(radiusY, 0.0001),
+                    nz / Math.Max(radiusZ, 0.0001));
+                normal.Normalize();
+                mesh.Normals.Add(normal);
+            }
+        }
+
+        for (var i = 0; i < stacks; i++)
+        {
+            for (var j = 0; j < slices; j++)
+            {
+                var a = i * (slices + 1) + j;
+                var b = a + slices + 1;
+                var c = b + 1;
+                var d = a + 1;
+
+                mesh.TriangleIndices.Add(a);
+                mesh.TriangleIndices.Add(c);
+                mesh.TriangleIndices.Add(b);
+
+                mesh.TriangleIndices.Add(a);
+                mesh.TriangleIndices.Add(d);
+                mesh.TriangleIndices.Add(c);
+            }
+        }
+
+        mesh.Freeze();
+        return mesh;
+    }
+
+    private static Material CreateMaterial(Color color, double gloss)
+    {
+        var baseBrush = new SolidColorBrush(color);
+        baseBrush.Freeze();
+
+        var material = new MaterialGroup();
+        material.Children.Add(new DiffuseMaterial(baseBrush));
+
+        var highlight = new SolidColorBrush(Color.FromArgb(
+            (byte)Math.Clamp(gloss * 210, 0, 210), 255, 250, 242));
+        highlight.Freeze();
+        material.Children.Add(new SpecularMaterial(highlight, 34));
+        material.Freeze();
+        return material;
     }
 }

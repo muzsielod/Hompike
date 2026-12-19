@@ -134,7 +134,7 @@ public partial class MainWindow : Window
         var dpi = System.Windows.Media.VisualTreeHelper.GetDpi(this).DpiScaleX;
         var points = DogRegion
             .Select(point => new NativePoint(
-                (int)Math.Round((facingDirection < 0 ? 480 - point.X : point.X) * dpi),
+                (int)Math.Round((facingDirection < 0 ? 240 - point.X : point.X) * dpi),
                 (int)Math.Round(point.Y * dpi)))
             .ToArray();
 
@@ -151,10 +151,10 @@ public partial class MainWindow : Window
         var hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
         var dpi = System.Windows.Media.VisualTreeHelper.GetDpi(this).DpiScaleX;
         var region = CreateEllipticRgn(
-            (int)Math.Round(100 * dpi),
-            0,
-            (int)Math.Round(380 * dpi),
-            (int)Math.Round(280 * dpi));
+            (int)Math.Round(55 * dpi),
+            (int)Math.Round(19 * dpi),
+            (int)Math.Round(187 * dpi),
+            (int)Math.Round(126 * dpi));
 
         if (region != IntPtr.Zero && SetWindowRgn(hwnd, region, true) == 0)
             DeleteObject(region);

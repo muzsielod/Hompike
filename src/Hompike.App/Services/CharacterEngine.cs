@@ -51,13 +51,9 @@ public sealed class CharacterEngine : IDisposable
     public void ReactToMouse() => EnterState(CharacterState.MouseReaction, 1.45);
     public void Pet() => EnterState(CharacterState.MouseReaction, 2.15);
 
-    /// <summary>
-    /// Forces a state temporarily so each animation can be inspected on demand.
-    /// </summary>
     public void PreviewState(CharacterState state)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-
         var duration = state switch
         {
             CharacterState.Rolling => 2.2,
@@ -65,7 +61,6 @@ public sealed class CharacterEngine : IDisposable
             CharacterState.MouseReaction => 2.1,
             _ => 4.0
         };
-
         EnterState(state, duration);
         PublishFrame(0);
     }
@@ -129,7 +124,6 @@ public sealed class CharacterEngine : IDisposable
         var tailAngle = Math.Sin(_phase * 3.2) * 5.0;
         var legSwing = 0.0;
         var bodySquash = 1.0;
-        var overallScale = 1.0;
         var nosePulse = 1.0;
         var horizontalDelta = 0.0;
         var eyesClosed = false;
@@ -148,23 +142,25 @@ public sealed class CharacterEngine : IDisposable
                 bodyRotation = Math.Sin(t * 8.2) * 1.1;
                 tailAngle = Math.Sin(t * 7.0) * 15.0;
                 legSwing = Math.Sin(t * 8.2) * 22.0;
-                horizontalDelta = _movementEnabled ? _direction * 54.0 * delta : 0;
+                horizontalDelta = _movementEnabled ? _direction * 38.0 * delta : 0;
                 break;
 
             case CharacterState.Sitting:
                 bodyBob = 2.0 + Math.Sin(t * 2.5) * 0.8;
-                bodySquash = 0.89;
+                bodySquash = 0.94;
                 headAngle = -4.0 + _lookDirection * 3.5;
                 tailAngle = Math.Sin(t * 5.0) * 5.0;
+                legSwing = 7.0;
                 break;
 
             case CharacterState.Sleeping:
                 bodyBob = 3.0 + Math.Sin(t * 1.8) * 2.4;
-                bodySquash = 0.93;
+                bodySquash = 0.96;
                 headAngle = 9.0;
                 eyesClosed = true;
                 showSleepZ = t % 2.8 < 1.9;
                 tailAngle = Math.Sin(t * 0.8) * 2.0;
+                legSwing = 8.0;
                 break;
 
             case CharacterState.Sniffing:
@@ -175,11 +171,14 @@ public sealed class CharacterEngine : IDisposable
                 break;
 
             case CharacterState.Rolling:
-                bodyRotation = 360.0 * Math.Clamp(t / _stateDuration, 0, 1);
-                overallScale = 0.50;
-                bodyBob = Math.Sin(t * 10.0) * 4.0;
-                tailAngle = Math.Sin(t * 13.0) * 13.0;
-                legSwing = Math.Sin(t * 12.0) * 12.0;
+                // Roll onto the dog's side and back around its long axis (X).
+                // Never complete an end-over-end 360-degree flip.
+                var progress = Math.Clamp(t / _stateDuration, 0, 1);
+                var smoothRoll = Math.Sin(Math.PI * progress);
+                bodyRotation = 82.0 * smoothRoll;
+                bodyBob = Math.Sin(t * 7.0) * 1.5;
+                tailAngle = Math.Sin(t * 9.0) * 18.0;
+                legSwing = Math.Sin(t * 10.0) * 28.0;
                 break;
 
             case CharacterState.MouseReaction:
@@ -192,7 +191,7 @@ public sealed class CharacterEngine : IDisposable
 
         FrameUpdated?.Invoke(new CharacterFrame(
             State, bodyBob, bodyRotation, headAngle, tailAngle, legSwing,
-            bodySquash, overallScale, nosePulse, horizontalDelta, _direction,
+            bodySquash, 1.0, nosePulse, horizontalDelta, _direction,
             eyesClosed, showSleepZ));
     }
 

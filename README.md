@@ -4,7 +4,7 @@ Hompike is a lightweight Windows 11 desktop companion featuring an original blac
 
 ## Current milestone
 
-The first implementation includes a transparent, always-on-top WPF companion window and an autonomous character engine with seven states:
+The application uses a transparent, always-on-top WPF 3D companion window with an autonomous character engine and seven states:
 
 - Standing
 - Walking
@@ -14,22 +14,23 @@ The first implementation includes a transparent, always-on-top WPF companion win
 - Rolling
 - Reacting to the mouse
 
-The character design follows the supplied reference: long low body, short legs, smooth black coat, tan eyebrows and muzzle/leg markings, floppy ears, brown eyes, and a tiny, barely visible pale fleck on the crown between the ears.
+The character is a procedural 3D model with an elongated low body, short legs, glossy black coat, tan eyebrows and muzzle/leg markings, floppy ears, brown eyes, and a tiny, barely visible pale fleck on the crown between the ears.
 
-The current character is drawn in WPF vector graphics. The drawing is deliberately isolated from the behavior engine so the artwork can later be replaced by layered illustrations or animation frames without rewriting the state machine.
+The 3D model is built from WPF mesh geometry and lit materials. The roll animation rotates around the dog's long body axis so it leans onto its side and returns upright, rather than performing an end-over-end flip.
 
 ## Technology
 
 - .NET 10
 - WPF / C#
+- WPF Viewport3D (no external 3D package)
 - Windows 11
 - No external NuGet dependencies
 - Local settings only; no account, analytics, network calls, or cloud dependency at runtime
 
 ## Features in this stage
 
-- Borderless transparent desktop window
-- Always-on-top character
+- Borderless transparent 240 x 140 desktop window (half the previous footprint)
+- Always-on-top 3D character
 - Native shaped window region, limiting mouse interaction to the dog silhouette
 - Autonomous idle behavior and randomized state transitions
 - Walking movement constrained to the primary monitor's work area
@@ -61,7 +62,7 @@ A GitHub Actions workflow builds and publishes the Windows x64 application on pu
 src/Hompike.App/
   Domain/       Character state and animation frame model
   Services/     State engine and local settings persistence
-  Views/        Desktop window and vector dachshund rendering
+  Views/        Desktop window and procedural 3D dachshund
 .github/workflows/
 docs/
 ```
