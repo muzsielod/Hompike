@@ -56,6 +56,12 @@ ellipsoid((2.79,1.205,0),(0.070,0.018,0.034),"Soft pink tongue","tongue",seg=20,
 
 # No chest bib: preserve the classic clean black saddle and tan face/leg points.
 
+def attachment_weight(parent, limb, p):
+    # Smoothly transition from the torso's skin to the upper-leg skin.
+    t=np.clip((0.90-p[1])/(0.90-0.58),0.0,1.0)
+    t=t*t*(3.0-2.0*t)
+    return [(parent,1.0-t),(limb,t)]
+
 # Each leg is built from two overlapping, independently weighted segments plus
 # a paw. The elbow/hock cap overlaps both segments so no seam opens during bends.
 for kind,side in [("front",1),("front",-1),("hind",1),("hind",-1)]:
@@ -88,13 +94,17 @@ for kind,side in [("front",1),("front",-1),("hind",1),("hind",-1)]:
         joint=(-1.39,.385,side*.34); joint_r=(.118,.112,.112)
         pawcenter=(-1.27,.115,side*.36); praw=(.17,.082,.105)
 
+    # The upper segment blends from the torso bone into the upper-leg bone
+    # over its first section. This keeps the shoulder/hip skin continuously attached.
+    root_parent = "chest" if kind == "front" else "pelvis"
     loft(upper_path,"Smooth black coat",
-         lambda p,b=upper:[(b,1.0)],rings=24,per_span=7)
+         lambda p,b=upper,par=root_parent:attachment_weight(par,b,p),rings=24,per_span=7)
     loft(lower_path,"Warm tan markings",
          lambda p,b=lower:[(b,1.0)],rings=24,per_span=7)
     # This joint is weighted to the lower segment and intentionally overlaps
     # the upper segment: rotation cannot pull the two visible pieces apart.
-    ellipsoid(joint,joint_r,"Warm tan markings",lower,seg=24,rings=16)
+    ellipsoid(joint,joint_r,"Warm tan markings",lower,seg=24,rings=16,
+              weight_fn=lambda p,u=upper,l=lower:[(u,0.50),(l,0.50)])
     ellipsoid(pawcenter,praw,"Warm tan markings",paw,seg=24,rings=16)
 
     # Tiny dark nails are visible only as subtle tips on the front of each paw.
