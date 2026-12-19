@@ -1,0 +1,213 @@
+#!/usr/bin/env python3
+"""Apply anatomy and behavior refinements to the decompressed GLB generator."""
+from pathlib import Path
+
+path = Path(__file__).with_name("generate_hompike_glb.py")
+source = path.read_text(encoding="utf-8")
+
+def replace_once(old: str, new: str, label: str) -> None:
+    global source
+    count = source.count(old)
+    if count != 1:
+        raise SystemExit(f"{label}: expected exactly one matching source block, found {count}")
+    source = source.replace(old, new, 1)
+
+replace_once(
+'''    {"name":"Crown fleck", "pbrMetallicRoughness":{"baseColorFactor":[0.45,0.40,0.34,1],"metallicFactor":0.0,"roughnessFactor":0.5},"doubleSided":True},
+]''',
+'''    {"name":"Crown fleck", "pbrMetallicRoughness":{"baseColorFactor":[0.45,0.40,0.34,1],"metallicFactor":0.0,"roughnessFactor":0.5},"doubleSided":True},
+    {"name":"Soft pink tongue", "pbrMetallicRoughness":{"baseColorFactor":[0.40,0.105,0.12,1],"metallicFactor":0.0,"roughnessFactor":0.62},"doubleSided":True},
+]''', "tongue material")
+
+replace_once(
+'''    ("head", "neck", (1.77,1.54,0.0)),
+    ("ear_near", "head", (1.62,1.76,0.29)),''',
+'''    ("head", "neck", (1.77,1.54,0.0)),
+    ("tongue", "head", (2.76,1.17,0.0)),
+    ("ear_near", "head", (1.62,1.76,0.29)),''', "tongue bone")
+
+replace_once(
+'''# A very small, low-contrast white fleck exactly on the crown between the ears.
+ellipsoid((1.72,1.985,0),(0.014,0.004,0.012),"Crown fleck","head",seg=20,rings=12)
+
+# No chest bib: preserve the classic clean black saddle and tan face/leg points.
+
+# Four short, gently angled legs, with tapered forearms/hocks and shaped paws.
+for kind,side in [("front",1),("front",-1),("hind",1),("hind",-1)]:
+    if kind=="front":
+        upper=f"front_upper_{'near' if side>0 else 'far'}"; lower=f"front_lower_{'near' if side>0 else 'far'}"; paw=f"front_paw_{'near' if side>0 else 'far'}"
+        path=[(0.99,.80,side*.30,.145,.145),(1.01,.67,side*.31,.125,.125),(1.05,.51,side*.33,.095,.105),(1.07,.35,side*.34,.075,.082),(1.11,.22,side*.35,.060,.070)]
+        pawcenter=(1.16,.115,side*.36); praw=(.155,.082,.102)
+    else:
+        upper=f"hind_upper_{'near' if side>0 else 'far'}"; lower=f"hind_lower_{'near' if side>0 else 'far'}"; paw=f"hind_paw_{'near' if side>0 else 'far'}"
+        path=[(-1.16,.77,side*.29,.22,.20),(-1.25,.65,side*.30,.205,.18),(-1.36,.51,side*.32,.135,.13),(-1.40,.34,side*.34,.085,.09),(-1.34,.21,side*.35,.065,.075)]
+        pawcenter=(-1.27,.115,side*.36); praw=(.17,.082,.105)
+    loft(path,"Smooth black coat",lambda p,u=upper,l=lower,pw=paw:leg_weight(u,l,pw,p),rings=24,per_span=7)
+    ellipsoid(pawcenter,praw,"Warm tan markings",paw,seg=24,rings=16)
+    # Tiny dark nails are visible only as subtle tips on the front of each paw.
+    for toe in (-1,0,1):
+        ellipsoid((pawcenter[0]+.13,pawcenter[1]-.018,pawcenter[2]+toe*.046),(.021,.013,.014),"Nose leather",paw,seg=14,rings=8)''',
+'''# A very small, low-contrast white fleck exactly on the crown between the ears.
+ellipsoid((1.72,1.985,0),(0.014,0.004,0.012),"Crown fleck","head",seg=20,rings=12)
+
+# Tongue is tucked inside the lower lip at rest. Its own child bone lets the
+# grooming clip extend it in short, repeated licking strokes.
+ellipsoid((2.79,1.205,0),(0.070,0.018,0.034),"Soft pink tongue","tongue",seg=20,rings=12)
+
+# No chest bib: preserve the classic clean black saddle and tan face/leg points.
+
+# Each leg is built from two overlapping, independently weighted segments plus
+# a paw. The elbow/hock cap overlaps both segments so no seam opens during bends.
+for kind,side in [("front",1),("front",-1),("hind",1),("hind",-1)]:
+    if kind=="front":
+        tag='near' if side>0 else 'far'
+        upper=f"front_upper_{tag}"; lower=f"front_lower_{tag}"; paw=f"front_paw_{tag}"
+        upper_path=[
+            (.98,.88,side*.29,.145,.150),
+            (.995,.75,side*.31,.128,.132),
+            (1.02,.58,side*.32,.108,.112),
+            (1.04,.42,side*.34,.088,.094)]
+        lower_path=[
+            (1.04,.45,side*.34,.098,.100),
+            (1.06,.32,side*.35,.080,.086),
+            (1.11,.20,side*.355,.061,.071)]
+        joint=(1.04,.405,side*.34); joint_r=(.103,.104,.103)
+        pawcenter=(1.16,.115,side*.36); praw=(.155,.082,.102)
+    else:
+        tag='near' if side>0 else 'far'
+        upper=f"hind_upper_{tag}"; lower=f"hind_lower_{tag}"; paw=f"hind_paw_{tag}"
+        upper_path=[
+            (-1.13,.87,side*.29,.215,.195),
+            (-1.17,.68,side*.30,.195,.178),
+            (-1.30,.52,side*.32,.145,.135),
+            (-1.39,.40,side*.34,.098,.101)]
+        lower_path=[
+            (-1.39,.44,side*.34,.105,.105),
+            (-1.35,.30,side*.35,.082,.088),
+            (-1.29,.19,side*.355,.064,.073)]
+        joint=(-1.39,.385,side*.34); joint_r=(.118,.112,.112)
+        pawcenter=(-1.27,.115,side*.36); praw=(.17,.082,.105)
+
+    loft(upper_path,"Smooth black coat",
+         lambda p,b=upper:static_weight(b),rings=24,per_span=7)
+    loft(lower_path,"Warm tan markings",
+         lambda p,b=lower:static_weight(b),rings=24,per_span=7)
+    # This joint is weighted to the lower segment and intentionally overlaps
+    # the upper segment: rotation cannot pull the two visible pieces apart.
+    ellipsoid(joint,joint_r,"Warm tan markings",lower,seg=24,rings=16)
+    ellipsoid(pawcenter,praw,"Warm tan markings",paw,seg=24,rings=16)
+
+    # Tiny dark nails are visible only as subtle tips on the front of each paw.
+    for toe in (-1,0,1):
+        ellipsoid((pawcenter[0]+.13,pawcenter[1]-.018,pawcenter[2]+toe*.046),(.021,.013,.014),"Nose leather",paw,seg=14,rings=8)''',
+"two-piece leg geometry")
+
+replace_once(
+'''def pose_walk(t):
+    ph=2*math.pi*t/1.15
+    a={b[0]:0.0 for b in BONES}
+    a['spine_rear']=2.0*math.sin(ph*2); a['spine_mid']=-2.2*math.sin(ph*2); a['chest']=1.8*math.sin(ph*2+0.3)
+    a['neck']=-1.8+1.5*math.sin(ph); a['head']=1.0*math.sin(ph+0.3)
+    a['ear_near']=5*math.sin(ph+0.9); a['ear_far']=-4.5*math.sin(ph+0.9)
+    # Diagonal pairs alternate, with short, grounded strides.
+    for n,off,amp in [('front_upper_near',0,20),('front_upper_far',math.pi,20),('hind_upper_near',math.pi,23),('hind_upper_far',0,23)]: a[n]=amp*math.sin(ph+off)
+    a['front_lower_near']=max(0, -a['front_upper_near'])*.72; a['front_lower_far']=max(0,-a['front_upper_far'])*.72
+    a['hind_lower_near']=max(0,a['hind_upper_near'])*.62; a['hind_lower_far']=max(0,a['hind_upper_far'])*.62
+    a['tail_1']=4*math.sin(ph*.7); a['tail_2']=10*math.sin(ph*.7+.4); a['tail_3']=12*math.sin(ph*.7+.8)
+    return a,0.0''',
+'''def pose_walk(t):
+    ph=2*math.pi*t/1.35
+    a={b[0]:0.0 for b in BONES}
+    a['spine_rear']=1.2*math.sin(ph*2); a['spine_mid']=-1.4*math.sin(ph*2); a['chest']=1.1*math.sin(ph*2+0.3)
+    a['neck']=-1.2+1.0*math.sin(ph); a['head']=0.8*math.sin(ph+0.3)
+    a['ear_near']=3.5*math.sin(ph+0.9); a['ear_far']=-3.2*math.sin(ph+0.9)
+    # A low, smooth dachshund gait: reach in front, drive behind, little lift.
+    for n,off,amp in [('front_upper_near',0,15),('front_upper_far',math.pi,15),('hind_upper_near',math.pi,18),('hind_upper_far',0,18)]: a[n]=amp*math.sin(ph+off)
+    a['front_lower_near']=max(0, -a['front_upper_near'])*.48; a['front_lower_far']=max(0,-a['front_upper_far'])*.48
+    a['hind_lower_near']=max(0,a['hind_upper_near'])*.48; a['hind_lower_far']=max(0,a['hind_upper_far'])*.48
+    a['tail_1']=3.5*math.sin(ph*.7); a['tail_2']=8*math.sin(ph*.7+.4); a['tail_3']=10*math.sin(ph*.7+.8)
+    return a,0.0''',
+"natural walking gait")
+
+replace_once(
+'''    a['front_upper_near']=-17+2*math.sin(t*4.2); a['front_lower_near']=68+3*math.sin(t*4.2)
+    a['front_paw_near']=-13''',
+'''    # Flex the near foreleg back toward the chest, not forward in front of the nose.
+    a['front_upper_near']=-13+1.5*math.sin(t*4.2)
+    a['front_lower_near']=-65+3*math.sin(t*4.2)
+    a['front_paw_near']=14''', "back-folded sniff paw")
+
+replace_once(
+'''def pose_reaction(t):
+    a={b[0]:0.0 for b in BONES}
+    a['neck']=2+1.5*math.sin(t*3.5); a['head']=-6+2.0*math.sin(t*3.6)
+    a['ear_near']=-10+5*math.sin(t*5); a['ear_far']=8-4*math.sin(t*5)
+    a['front_upper_near']=-4; a['front_upper_far']=-4
+    a['tail_1']=5*math.sin(t*8); a['tail_2']=12*math.sin(t*8+.4); a['tail_3']=14*math.sin(t*8+.7)
+    return a,0.0
+
+CLIPS={"Standing":(3.2,pose_idle),"Walking":(1.15,pose_walk),"Sitting":(2.0,pose_sit),"Sleeping":(4.0,pose_sleep),"Sniffing":(2.4,pose_sniff),"MouseReaction":(1.8,pose_reaction)}''',
+'''def pose_reaction(t):
+    a={b[0]:0.0 for b in BONES}
+    a['neck']=2+1.5*math.sin(t*3.5); a['head']=-6+2.0*math.sin(t*3.6)
+    a['ear_near']=-10+5*math.sin(t*5); a['ear_far']=8-4*math.sin(t*5)
+    a['front_upper_near']=-4; a['front_upper_far']=-4
+    a['tail_1']=5*math.sin(t*8); a['tail_2']=12*math.sin(t*8+.4); a['tail_3']=14*math.sin(t*8+.7)
+    return a,0.0
+
+def pose_groom(t):
+    a={b[0]:0.0 for b in BONES}
+    # The long neck folds back and down; the head turns toward the hindquarters.
+    a['neck']=140+3.0*math.sin(t*2.6)
+    a['head']=68+7.0*math.sin(t*5.2)
+    a['ear_near']=10+5.0*math.sin(t*4.1)
+    a['ear_far']=-8-4.0*math.sin(t*4.1)
+    a['front_upper_near']=-8; a['front_lower_near']=-18
+    a['front_upper_far']=-5; a['front_lower_far']=-8
+    a['tail_1']=12+2*math.sin(t*4.0)
+    a['tail_2']=10+4*math.sin(t*4.0+.4)
+    a['tail_3']=8+5*math.sin(t*4.0+.8)
+    # Short tongue flicks rather than a permanently protruding tongue.
+    a['tongue']=10+20*max(0.0,math.sin(t*8.5))
+    return a,0.0
+
+CLIPS={"Standing":(3.2,pose_idle),"Walking":(1.35,pose_walk),"Sitting":(2.0,pose_sit),"Sleeping":(4.0,pose_sleep),"Sniffing":(2.4,pose_sniff),"MouseReaction":(1.8,pose_reaction),"Grooming":(3.8,pose_groom)}''',
+"grooming animation")
+
+replace_once(
+'''    channels.append({"sampler":si,"target":{"node":bone_node_index['pelvis'],"path":"translation"}})
+    animations.append({"name":clip_name,"samplers":samplers,"channels":channels})''',
+'''    channels.append({"sampler":si,"target":{"node":bone_node_index['pelvis'],"path":"translation"}})
+
+    # Animate both local translations on every clip so a grooming pose always
+    # returns cleanly to the normal neck/head and tucked-tongue rest positions.
+    head_base=BONE_POS['head']-BONE_POS['neck']
+    tongue_base=BONE_POS['tongue']-BONE_POS['head']
+    head_translations=[]; tongue_translations=[]
+    for t in times:
+        if clip_name=="Grooming":
+            pulse=max(0.0,math.sin(float(t)*8.5))
+            head_translations.extend([
+                head_base[0]+0.12,
+                head_base[1]+0.30,
+                head_base[2]])
+            tongue_translations.extend([
+                tongue_base[0]+0.13*pulse,
+                tongue_base[1]-0.025*pulse,
+                tongue_base[2]])
+        else:
+            head_translations.extend(head_base.tolist())
+            tongue_translations.extend(tongue_base.tolist())
+
+    head_acc=add_accessor(struct.pack('<'+'f'*len(head_translations),*head_translations),5126,'VEC3',len(times))
+    si=len(samplers); samplers.append({"input":input_acc,"output":head_acc,"interpolation":"LINEAR"})
+    channels.append({"sampler":si,"target":{"node":bone_node_index['head'],"path":"translation"}})
+    tongue_acc=add_accessor(struct.pack('<'+'f'*len(tongue_translations),*tongue_translations),5126,'VEC3',len(times))
+    si=len(samplers); samplers.append({"input":input_acc,"output":tongue_acc,"interpolation":"LINEAR"})
+    channels.append({"sampler":si,"target":{"node":bone_node_index['tongue'],"path":"translation"}})
+
+    animations.append({"name":clip_name,"samplers":samplers,"channels":channels})''',
+"grooming head/tongue animation channels")
+
+path.write_text(source, encoding="utf-8")
+print("Patched", path, "with", len(source.splitlines()), "lines")
