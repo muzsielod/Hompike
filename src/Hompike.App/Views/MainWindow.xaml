@@ -1,0 +1,27 @@
+<Window x:Class="Hompike.App.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:Hompike.App.Views"
+        Title="Hompike"
+        Width="480"
+        Height="280"
+        WindowStyle="None"
+        ResizeMode="NoResize"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ShowInTaskbar="False"
+        ShowActivated="False"
+        Topmost="True"
+        Loaded="Window_Loaded"
+        SourceInitialized="Window_SourceInitialized"
+        Closing="Window_Closing">
+    <Grid Background="Transparent">
+        <local:DachshundVisual x:Name="Dog"
+                               Width="480"
+                               Height="280"
+                               MouseEnter="Dog_MouseEnter"
+                               MouseLeave="Dog_MouseLeave"
+                               MouseMove="Dog_MouseMove"
+                               MouseLeftButtonDown="Dog_MouseLeftButtonDown" />
+    </Grid>
+</Window>

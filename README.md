@@ -1,10 +1,10 @@
 # Hompike
 
-A small, private-by-design Windows desktop companion featuring an original black-and-tan smooth-coated dachshund.
+Hompike is a lightweight Windows 11 desktop companion featuring an original black-and-tan smooth-coated dachshund.
 
-## First milestone: Character Engine
+## Current milestone
 
-The first milestone is the character and its autonomous behavior:
+The first implementation includes a transparent, always-on-top WPF companion window and an autonomous character engine with seven states:
 
 - Standing
 - Walking
@@ -14,38 +14,57 @@ The first milestone is the character and its autonomous behavior:
 - Rolling
 - Reacting to the mouse
 
-The character is based on the supplied dachshund reference: elongated low body, short legs, smooth glossy black coat, tan eyebrows and muzzle/leg markings, floppy ears, and brown eyes. A tiny, barely visible pale fleck belongs on the crown between the ears. It must not become a prominent blaze or patch.
+The character design follows the supplied reference: long low body, short legs, smooth black coat, tan eyebrows and muzzle/leg markings, floppy ears, brown eyes, and a tiny, barely visible pale fleck on the crown between the ears.
+
+The current character is drawn in WPF vector graphics. The drawing is deliberately isolated from the behavior engine so the artwork can later be replaced by layered illustrations or animation frames without rewriting the state machine.
 
 ## Technology
 
 - .NET 10
-- WPF
-- C#
-- Windows 11 desktop overlay
-- No account, telemetry, network calls, or cloud dependency at runtime
+- WPF / C#
+- Windows 11
+- No external NuGet dependencies
+- Local settings only; no account, analytics, network calls, or cloud dependency at runtime
 
-## Design principles
+## Features in this stage
 
-- Keep the character engine independent from the WPF window and rendering layer.
-- Use explicit states and predictable transitions, with randomized idle behavior constrained by the state machine.
-- Keep the first release lightweight and responsive.
-- Respect the desktop: transparent areas should not obstruct normal mouse interaction wherever Windows layered-window hit-testing permits.
-- Keep character artwork replaceable so vector prototypes can later be replaced by authored sprite sheets or layered artwork.
+- Borderless transparent desktop window
+- Always-on-top character
+- Native shaped window region, limiting mouse interaction to the dog silhouette
+- Autonomous idle behavior and randomized state transitions
+- Walking movement constrained to the primary monitor's work area
+- Mouse tracking, greeting reaction, and petting reaction
+- System-tray menu to pause wandering, hide temporarily, enable startup, show, or exit
+- Optional Windows startup registration (off by default)
+- Settings persisted under `%LOCALAPPDATA%\Hompike`
+
+## Build on Windows
+
+Install the .NET 10 SDK and open `src/Hompike.App/Hompike.App.csproj` in Visual Studio 2026 or build it from a Developer PowerShell:
+
+```powershell
+dotnet restore src/Hompike.App/Hompike.App.csproj
+dotnet build src/Hompike.App/Hompike.App.csproj -c Release
+```
+
+To publish a self-contained x64 build:
+
+```powershell
+dotnet publish src/Hompike.App/Hompike.App.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true
+```
+
+A GitHub Actions workflow builds and publishes the Windows x64 application on pushes and pull requests. The resulting ZIP is uploaded as a workflow artifact.
 
 ## Repository layout
 
 ```text
-src/
-  Hompike.App/
-    Domain/
-    Services/
-    Views/
+src/Hompike.App/
+  Domain/       Character state and animation frame model
+  Services/     State engine and local settings persistence
+  Views/        Desktop window and vector dachshund rendering
+.github/workflows/
 docs/
 ```
-
-## Build
-
-Open `src/Hompike.App/Hompike.App.csproj` on Windows with the .NET 10 SDK, then build or run the WPF project.
 
 ## License
 

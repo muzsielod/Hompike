@@ -1,0 +1,19 @@
+namespace Hompike.App.Domain;
+
+/// <summary>
+/// A render-ready snapshot produced by the character engine.
+/// Angles are in degrees; distances are in device-independent WPF units.
+/// </summary>
+public readonly record struct CharacterFrame(
+    CharacterState State,
+    double BodyBob,
+    double BodyRotation,
+    double HeadAngle,
+    double TailAngle,
+    double LegSwing,
+    double BodySquash,
+    double NosePulse,
+    double HorizontalDelta,
+    double FacingDirection,
+    bool EyesClosed,
+    bool ShowSleepZ);

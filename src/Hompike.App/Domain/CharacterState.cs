@@ -1,0 +1,12 @@
+namespace Hompike.App.Domain;
+
+public enum CharacterState
+{
+    Standing,
+    Walking,
+    Sitting,
+    Sleeping,
+    Sniffing,
+    Rolling,
+    MouseReaction
+}

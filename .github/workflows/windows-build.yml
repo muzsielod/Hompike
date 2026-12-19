@@ -1,0 +1,44 @@
+name: Windows build
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore
+        run: dotnet restore src/Hompike.App/Hompike.App.csproj
+
+      - name: Build
+        run: dotnet build src/Hompike.App/Hompike.App.csproj --configuration Release --no-restore
+
+      - name: Publish self-contained Windows x64
+        run: dotnet publish src/Hompike.App/Hompike.App.csproj --configuration Release --runtime win-x64 --self-contained true --no-restore -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false --output .artifacts/Hompike-win-x64
+
+      - name: Package
+        shell: pwsh
+        run: Compress-Archive -Path .artifacts/Hompike-win-x64/* -DestinationPath .artifacts/Hompike-win-x64.zip
+
+      - name: Upload Windows build
+        uses: actions/upload-artifact@v4
+        with:
+          name: Hompike-win-x64
+          path: .artifacts/Hompike-win-x64.zip
+          if-no-files-found: error
+          retention-days: 14
