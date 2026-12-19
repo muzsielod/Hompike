@@ -28,7 +28,8 @@ The 3D model is built from WPF mesh geometry and lit materials. The current anim
 
 ## Features in this stage
 
-- Borderless transparent 240 x 140 desktop window
+- Borderless transparent 300 x 175 desktop window (25% larger than the previous 240 x 140 version)
+- The dog and its transparent surroundings both scale up by 25%, preserving the existing camera framing and margins
 - Always-on-top 3D character
 - Complete 3D viewport with no stale native window-region clipping
 - Autonomous idle behavior and randomized state transitions
@@ -37,6 +38,10 @@ The 3D model is built from WPF mesh geometry and lit materials. The current anim
 - System-tray menu to pause wandering, preview each current animation, hide temporarily, enable startup, show, or exit
 - Optional Windows startup registration (off by default)
 - Settings persisted under `%LOCALAPPDATA%\Hompike`
+
+## Next visual milestone
+
+Replace the procedural prototype with a properly sculpted smooth-coated dachshund model, using a rigged mesh and physically based materials. The intended result is a recognizably realistic little dog, while retaining the lightweight desktop-companion behavior engine.
 
 ## Build on Windows
 

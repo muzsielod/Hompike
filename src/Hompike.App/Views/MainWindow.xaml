@@ -3,8 +3,8 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:Hompike.App.Views"
         Title="Hompike"
-        Width="240"
-        Height="140"
+        Width="300"
+        Height="175"
         WindowStyle="None"
         ResizeMode="NoResize"
         AllowsTransparency="True"
@@ -16,8 +16,8 @@
         Closing="Window_Closing">
     <Grid Background="Transparent" ClipToBounds="False">
         <local:DachshundVisual x:Name="Dog"
-                               Width="240"
-                               Height="140"
+                               Width="300"
+                               Height="175"
                                HorizontalAlignment="Stretch"
                                VerticalAlignment="Stretch"
                                MouseEnter="Dog_MouseEnter"
