@@ -185,12 +185,12 @@ public partial class MainWindow : Window
             var top = (double)screen.Top;
             var right = (double)screen.Right - Width;
             var bottom = (double)screen.Bottom - Height;
-            var centerY = top + Math.Max(0, bottom - top) / 2.0;
+            var lowerY = Math.Max(top, bottom - 10.0);
             var centerX = left + Math.Max(0, right - left) / 2.0;
             return edge switch
             {
-                0 => new Point(left + 8, centerY),
-                1 => new Point(right - 8, centerY),
+                0 => new Point(left + 8, lowerY),
+                1 => new Point(right - 8, lowerY),
                 2 => new Point(centerX, top + 8),
                 _ => new Point(centerX, bottom - 8)
             };
@@ -328,7 +328,6 @@ public partial class MainWindow : Window
     {
         _allowExit = true;
         _showAgainTimer.Stop();
-        SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
         SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
         _engine.Dispose();
         _renderer.Dispose();

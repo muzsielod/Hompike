@@ -29,6 +29,7 @@
                                VerticalAlignment="Stretch"
                                IsHitTestVisible="False" />
         <hx:Viewport3DX x:Name="RiggedViewport"
+                        ShowViewCube="False"
                         Background="Transparent"
                         BackgroundColor="#00000000"
                         EnableSwapChainRendering="False"
