@@ -23,6 +23,7 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _showAgainTimer = new();
     private bool _allowExit;
     private bool _mouseIsInside;
+    private CharacterState _lastRenderedState = CharacterState.Standing;
 
     private static readonly NativePoint[] DogRegion =
     [
@@ -127,8 +128,32 @@ public partial class MainWindow : Window
             DeleteObject(region);
     }
 
+    private void ApplyRollingWindowRegion()
+    {
+        var hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+        var dpi = System.Windows.Media.VisualTreeHelper.GetDpi(this).DpiScaleX;
+        var region = CreateEllipticRgn(
+            (int)Math.Round(100 * dpi),
+            0,
+            (int)Math.Round(380 * dpi),
+            (int)Math.Round(280 * dpi));
+
+        if (region != IntPtr.Zero && SetWindowRgn(hwnd, region, true) == 0)
+            DeleteObject(region);
+    }
+
     private void OnFrameUpdated(CharacterFrame frame)
     {
+        if (frame.State != _lastRenderedState)
+        {
+            if (frame.State == CharacterState.Rolling)
+                ApplyRollingWindowRegion();
+            else if (_lastRenderedState == CharacterState.Rolling)
+                ApplyDogWindowRegion();
+
+            _lastRenderedState = frame.State;
+        }
+
         Dog.SetFrame(frame);
 
         if (Math.Abs(frame.HorizontalDelta) < 0.01 || !IsVisible)
@@ -260,6 +285,9 @@ public partial class MainWindow : Window
     [DllImport("gdi32.dll", SetLastError = true)]
     private static extern IntPtr CreatePolygonRgn(
         [In] NativePoint[] points, int pointCount, int fillMode);
+
+    [DllImport("gdi32.dll", SetLastError = true)]
+    private static extern IntPtr CreateEllipticRgn(int left, int top, int right, int bottom);
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern int SetWindowRgn(IntPtr hWnd, IntPtr hRgn, bool redraw);

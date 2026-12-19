@@ -3,6 +3,9 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Media;
 using Hompike.App.Domain;
+using Brush = System.Windows.Media.Brush;
+using Brushes = System.Windows.Media.Brushes;
+using Pen = System.Windows.Media.Pen;
 
 namespace Hompike.App.Views;
 
@@ -13,7 +16,7 @@ namespace Hompike.App.Views;
 /// </summary>
 public sealed class DachshundVisual : FrameworkElement
 {
-    private CharacterFrame _frame = new(CharacterState.Standing, 0, 0, 0, 0, 0, 1, 1, 0, 1, false, false);
+    private CharacterFrame _frame = new(CharacterState.Standing, 0, 0, 0, 0, 0, 1, 1, 1, 0, 1, false, false);
 
     private static readonly Brush Coat = Gradient("#111319", "#30333A", "#08090D");
     private static readonly Brush CoatLight = Gradient("#343740", "#17191F");
@@ -77,6 +80,7 @@ public sealed class DachshundVisual : FrameworkElement
         // Face the direction of travel while keeping the desktop window stationary
         // around the character's center.
         dc.PushTransform(new ScaleTransform(_frame.FacingDirection, 1, 240, 140));
+        dc.PushTransform(new ScaleTransform(_frame.OverallScale, _frame.OverallScale, 240, 140));
         dc.PushTransform(new RotateTransform(_frame.BodyRotation, 242, 157));
         dc.PushTransform(new ScaleTransform(1, _frame.BodySquash, 242, 178));
         dc.PushTransform(new TranslateTransform(0, _frame.BodyBob));
@@ -96,6 +100,7 @@ public sealed class DachshundVisual : FrameworkElement
         dc.Pop(); // body bob
         dc.Pop(); // body squash
         dc.Pop(); // body roll
+        dc.Pop(); // roll size
         dc.Pop(); // facing direction
         dc.Pop(); // scale
 

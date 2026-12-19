@@ -5,10 +5,6 @@ using Hompike.App.Domain;
 
 namespace Hompike.App.Services;
 
-/// <summary>
-/// Owns autonomous behavior and state transitions. It knows nothing about WPF visuals
-/// or the desktop window, which keeps character logic independently testable.
-/// </summary>
 public sealed class CharacterEngine : IDisposable
 {
     private readonly DispatcherTimer _timer;
@@ -22,7 +18,6 @@ public sealed class CharacterEngine : IDisposable
     private bool _disposed;
 
     public CharacterState State { get; private set; } = CharacterState.Standing;
-
     public event Action<CharacterFrame>? FrameUpdated;
 
     public CharacterEngine()
@@ -46,42 +41,26 @@ public sealed class CharacterEngine : IDisposable
     {
         _movementEnabled = enabled;
         if (!enabled && State == CharacterState.Walking)
-        {
             EnterState(CharacterState.Standing);
-        }
     }
 
     public void ReverseDirection() => _direction *= -1;
-
-    public void TrackPointer(double normalizedHorizontalPosition)
-    {
+    public void TrackPointer(double normalizedHorizontalPosition) =>
         _lookDirection = Math.Clamp(normalizedHorizontalPosition, -1, 1);
-    }
-
     public void PointerLeft() => _lookDirection *= 0.35;
-
-    public void ReactToMouse()
-    {
-        EnterState(CharacterState.MouseReaction, 1.45);
-    }
-
-    public void Pet()
-    {
-        EnterState(CharacterState.MouseReaction, 2.15);
-    }
+    public void ReactToMouse() => EnterState(CharacterState.MouseReaction, 1.45);
+    public void Pet() => EnterState(CharacterState.MouseReaction, 2.15);
 
     private void OnTick(object? sender, EventArgs e)
     {
         var now = Stopwatch.GetTimestamp();
         var delta = Math.Clamp(Stopwatch.GetElapsedTime(_lastTimestamp, now).TotalSeconds, 0, 0.1);
         _lastTimestamp = now;
-
         if (delta <= 0)
             return;
 
         _phase += delta;
         _stateAge += delta;
-
         if (_stateAge >= _stateDuration)
             ChooseNextState();
 
@@ -91,7 +70,6 @@ public sealed class CharacterEngine : IDisposable
     private void ChooseNextState()
     {
         var value = Random.Shared.NextDouble();
-
         if (_movementEnabled && value < 0.25)
             EnterState(CharacterState.Walking);
         else if (value < 0.45)
@@ -132,6 +110,7 @@ public sealed class CharacterEngine : IDisposable
         var tailAngle = Math.Sin(_phase * 3.2) * 5.0;
         var legSwing = 0.0;
         var bodySquash = 1.0;
+        var overallScale = 1.0;
         var nosePulse = 1.0;
         var horizontalDelta = 0.0;
         var eyesClosed = false;
@@ -154,15 +133,16 @@ public sealed class CharacterEngine : IDisposable
                 break;
 
             case CharacterState.Sitting:
-                bodyBob = Math.Sin(t * 2.5) * 0.8;
-                bodySquash = 0.91;
+                bodyBob = 2.0 + Math.Sin(t * 2.5) * 0.8;
+                bodySquash = 0.89;
                 headAngle = -4.0 + _lookDirection * 3.5;
                 tailAngle = Math.Sin(t * 5.0) * 5.0;
                 break;
 
             case CharacterState.Sleeping:
-                bodyBob = Math.Sin(t * 1.8) * 2.4;
-                bodySquash = 0.96;
+                bodyBob = 3.0 + Math.Sin(t * 1.8) * 2.4;
+                bodySquash = 0.93;
+                headAngle = 9.0;
                 eyesClosed = true;
                 showSleepZ = t % 2.8 < 1.9;
                 tailAngle = Math.Sin(t * 0.8) * 2.0;
@@ -177,6 +157,7 @@ public sealed class CharacterEngine : IDisposable
 
             case CharacterState.Rolling:
                 bodyRotation = 360.0 * Math.Clamp(t / _stateDuration, 0, 1);
+                overallScale = 0.50;
                 bodyBob = Math.Sin(t * 10.0) * 4.0;
                 tailAngle = Math.Sin(t * 13.0) * 13.0;
                 legSwing = Math.Sin(t * 12.0) * 12.0;
@@ -191,25 +172,15 @@ public sealed class CharacterEngine : IDisposable
         }
 
         FrameUpdated?.Invoke(new CharacterFrame(
-            State,
-            bodyBob,
-            bodyRotation,
-            headAngle,
-            tailAngle,
-            legSwing,
-            bodySquash,
-            nosePulse,
-            horizontalDelta,
-            _direction,
-            eyesClosed,
-            showSleepZ));
+            State, bodyBob, bodyRotation, headAngle, tailAngle, legSwing,
+            bodySquash, overallScale, nosePulse, horizontalDelta, _direction,
+            eyesClosed, showSleepZ));
     }
 
     public void Dispose()
     {
         if (_disposed)
             return;
-
         _disposed = true;
         _timer.Stop();
         _timer.Tick -= OnTick;

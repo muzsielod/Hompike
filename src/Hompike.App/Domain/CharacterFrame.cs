@@ -12,6 +12,7 @@ public readonly record struct CharacterFrame(
     double TailAngle,
     double LegSwing,
     double BodySquash,
+    double OverallScale,
     double NosePulse,
     double HorizontalDelta,
     double FacingDirection,
