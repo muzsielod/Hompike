@@ -6,6 +6,7 @@ using System.Windows.Input;
 using MouseEventArgs = System.Windows.Input.MouseEventArgs;
 using MouseButtonEventArgs = System.Windows.Input.MouseButtonEventArgs;
 using System.Windows.Threading;
+using System.Windows.Media;
 using Microsoft.Win32;
 using Forms = System.Windows.Forms;
 using Drawing = System.Drawing;
@@ -26,6 +27,8 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _showAgainTimer = new();
     private bool _allowExit;
     private bool _mouseIsInside;
+    private readonly System.Collections.Generic.List<Point> _roamingWaypoints = new();
+    private int _roamingWaypointIndex;
 
     public MainWindow()
     {
@@ -97,9 +100,14 @@ public partial class MainWindow : Window
 
     private void Window_Loaded(object sender, RoutedEventArgs e)
     {
-        var workArea = SystemParameters.WorkArea;
-        Left = Math.Max(workArea.Left, workArea.Right - Width - 12);
-        Top = Math.Max(workArea.Top, workArea.Bottom - Height - 4);
+        RebuildRoamingRoute();
+        if (_roamingWaypoints.Count > 0)
+        {
+            Left = _roamingWaypoints[0].X;
+            Top = _roamingWaypoints[0].Y;
+            _roamingWaypointIndex = 1 % _roamingWaypoints.Count;
+        }
+        SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
 
         if (_renderer.TryLoadModel(out var modelError))
         {
@@ -119,22 +127,130 @@ public partial class MainWindow : Window
 
     private void OnFrameUpdated(CharacterFrame frame)
     {
-        FallbackDog.SetFrame(frame);
-        _renderer.SetFrame(frame);
-
-        if (Math.Abs(frame.HorizontalDelta) < 0.01 || !IsVisible)
-            return;
-
-        var workArea = SystemParameters.WorkArea;
-        var nextLeft = Left + frame.HorizontalDelta;
-        var rightLimit = workArea.Right - Width;
-        if (nextLeft < workArea.Left || nextLeft > rightLimit)
+        if (Math.Abs(frame.HorizontalDelta) > 0.001 && IsVisible && _roamingWaypoints.Count > 0)
         {
-            _engine.ReverseDirection();
-            nextLeft = Math.Clamp(nextLeft, workArea.Left, rightLimit);
+            var target = _roamingWaypoints[_roamingWaypointIndex];
+            var dx = target.X - Left;
+            var dy = target.Y - Top;
+            var distance = Math.Sqrt(dx * dx + dy * dy);
+            var step = Math.Abs(frame.HorizontalDelta);
+            if (distance <= Math.Max(step, 2.0))
+            {
+                Left = target.X;
+                Top = target.Y;
+                _roamingWaypointIndex = (_roamingWaypointIndex + 1) % _roamingWaypoints.Count;
+            }
+            else if (distance > 0.001)
+            {
+                Left += dx / distance * step;
+                Top += dy / distance * step;
+            }
+
+            var facing = Math.Abs(dx) > 1.0 ? Math.Sign(dx) : frame.FacingDirection;
+            frame = frame with { FacingDirection = facing };
         }
 
-        Left = nextLeft;
+        FallbackDog.SetFrame(frame);
+        _renderer.SetFrame(frame);
+    }
+
+    private void RebuildRoamingRoute()
+    {
+        _roamingWaypoints.Clear();
+        var dpi = VisualTreeHelper.GetDpi(this);
+        var scaleX = Math.Max(0.1, dpi.DpiScaleX);
+        var scaleY = Math.Max(0.1, dpi.DpiScaleY);
+        var screens = Forms.Screen.AllScreens
+            .Select(screen => new
+            {
+                screen.DeviceName,
+                Area = screen.WorkingArea,
+                Left = screen.WorkingArea.Left / scaleX,
+                Top = screen.WorkingArea.Top / scaleY,
+                Right = screen.WorkingArea.Right / scaleX,
+                Bottom = screen.WorkingArea.Bottom / scaleY
+            })
+            .ToList();
+
+        if (screens.Count == 0)
+            return;
+
+        var primary = screens.FirstOrDefault(s => Forms.Screen.AllScreens
+            .First(screen => screen.DeviceName == s.DeviceName).Primary) ?? screens[0];
+
+        Point EdgePoint(dynamic screen, int edge)
+        {
+            var left = (double)screen.Left;
+            var top = (double)screen.Top;
+            var right = (double)screen.Right - Width;
+            var bottom = (double)screen.Bottom - Height;
+            var centerY = top + Math.Max(0, bottom - top) / 2.0;
+            var centerX = left + Math.Max(0, right - left) / 2.0;
+            return edge switch
+            {
+                0 => new Point(left + 8, centerY),
+                1 => new Point(right - 8, centerY),
+                2 => new Point(centerX, top + 8),
+                _ => new Point(centerX, bottom - 8)
+            };
+        }
+
+        var ordered = new System.Collections.Generic.List<dynamic> { primary };
+        var remaining = screens.Where(s => s.DeviceName != primary.DeviceName).ToList();
+        var current = EdgePoint(primary, 0);
+        _roamingWaypoints.Add(current);
+        _roamingWaypoints.Add(EdgePoint(primary, 1));
+        current = _roamingWaypoints[^1];
+
+        while (remaining.Count > 0)
+        {
+            var next = remaining
+                .OrderBy(s =>
+                {
+                    var cx = (s.Left + s.Right - Width) / 2.0;
+                    var cy = (s.Top + s.Bottom - Height) / 2.0;
+                    var x = cx - current.X;
+                    var y = cy - current.Y;
+                    return x * x + y * y;
+                })
+                .First();
+
+            remaining.Remove(next);
+            var edges = Enumerable.Range(0, 4)
+                .Select(edge => EdgePoint(next, edge))
+                .ToArray();
+            var entry = edges.OrderBy(p =>
+            {
+                var x = p.X - current.X;
+                var y = p.Y - current.Y;
+                return x * x + y * y;
+            }).First();
+            var entryIndex = Array.IndexOf(edges, entry);
+            var exit = EdgePoint(next, entryIndex switch
+            {
+                0 => 1,
+                1 => 0,
+                2 => 3,
+                _ => 2
+            });
+            _roamingWaypoints.Add(entry);
+            _roamingWaypoints.Add(exit);
+            current = exit;
+        }
+
+        _roamingWaypoints.Add(EdgePoint(primary, 0));
+        _roamingWaypointIndex = _roamingWaypoints.Count > 1 ? 1 : 0;
+    }
+
+    private void OnDisplaySettingsChanged(object? sender, EventArgs e)
+    {
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            var oldIndex = _roamingWaypointIndex;
+            RebuildRoamingRoute();
+            if (_roamingWaypoints.Count > 0)
+                _roamingWaypointIndex = Math.Min(oldIndex, _roamingWaypoints.Count - 1);
+        }));
     }
 
     private void Dog_MouseEnter(object sender, MouseEventArgs e)
@@ -211,6 +327,8 @@ public partial class MainWindow : Window
     {
         _allowExit = true;
         _showAgainTimer.Stop();
+        SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
+        SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
         _engine.Dispose();
         _renderer.Dispose();
         _trayIcon.Visible = false;
