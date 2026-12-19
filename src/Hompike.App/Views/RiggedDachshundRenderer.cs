@@ -174,7 +174,9 @@ internal sealed class RiggedDachshundRenderer : IDisposable
         if (Math.Abs(facing - _facing) > 0.01f)
         {
             _facing = facing;
-            _scene.Root.ModelMatrix = Matrix.Scaling(_facing, 1f, 1f);
+            var facingMatrix = Matrix.Identity;
+            facingMatrix.M11 = _facing;
+            _scene.Root.ModelMatrix = facingMatrix;
             _scene.Root.UpdateAllTransformMatrix();
         }
 
