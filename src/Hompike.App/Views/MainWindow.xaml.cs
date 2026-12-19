@@ -26,6 +26,7 @@ public partial class MainWindow : Window
     private bool _allowExit;
     private bool _mouseIsInside;
     private CharacterState _lastRenderedState = CharacterState.Standing;
+    private double _lastFacingDirection = 1;
 
     private static readonly NativePoint[] DogRegion =
     [
@@ -112,13 +113,13 @@ public partial class MainWindow : Window
         ApplyDogWindowRegion();
     }
 
-    private void ApplyDogWindowRegion()
+    private void ApplyDogWindowRegion(double facingDirection = 1)
     {
         var hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
         var dpi = System.Windows.Media.VisualTreeHelper.GetDpi(this).DpiScaleX;
         var points = DogRegion
             .Select(point => new NativePoint(
-                (int)Math.Round(point.X * dpi),
+                (int)Math.Round((facingDirection < 0 ? 480 - point.X : point.X) * dpi),
                 (int)Math.Round(point.Y * dpi)))
             .ToArray();
 
@@ -151,10 +152,19 @@ public partial class MainWindow : Window
             if (frame.State == CharacterState.Rolling)
                 ApplyRollingWindowRegion();
             else if (_lastRenderedState == CharacterState.Rolling)
-                ApplyDogWindowRegion();
+                ApplyDogWindowRegion(frame.FacingDirection);
 
             _lastRenderedState = frame.State;
         }
+
+        if (frame.State != CharacterState.Rolling &&
+            Math.Abs(frame.FacingDirection - _lastFacingDirection) > 0.001)
+        {
+            ApplyDogWindowRegion(frame.FacingDirection);
+        }
+
+        if (frame.State != CharacterState.Rolling)
+            _lastFacingDirection = frame.FacingDirection;
 
         Dog.SetFrame(frame);
 
