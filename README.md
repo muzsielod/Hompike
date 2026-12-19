@@ -67,3 +67,12 @@ GitHub Actions also builds and publishes the Windows x64 application on pushes a
 ## License
 
 GPL-2.0-or-later.
+
+
+## Behavior and animation
+
+Hompike includes a low, ground-covering Dachshund gait, with forepaw recovery and hind-leg drive. The walking clip is synchronized to four complete strides per roaming cycle and keeps the paw pads level through the swing.
+
+Autonomous and tray-preview behaviors include standing, walking, sitting, sleeping, air sniffing, mouse reaction, grooming/licking, scent tracking, digging, play-bow stretching, a shake-off, and ear scratching. Non-locomotion actions ease into and out of a neutral pose, so the character does not stop mid-gesture when changing behaviors.
+
+The movement references used for the gait are the Dachshund Club of America's official standard and the smooth-haired Dachshund standard published by Dogs New Zealand. The standard emphasizes a fluid, smooth gait with forward reach, limited foreleg lift, and hindquarter drive.

@@ -55,7 +55,7 @@ public sealed class CharacterEngine : IDisposable
 
     public void PointerLeft() => _lookDirection *= 0.35;
 
-    public void ReactToMouse() => EnterState(CharacterState.MouseReaction, 1.8);
+    public void ReactToMouse() => EnterState(CharacterState.MouseReaction, 2.4);
 
     public void Pet() => EnterState(CharacterState.MouseReaction, 2.4);
 
