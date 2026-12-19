@@ -75,6 +75,21 @@ public partial class MainWindow : Window
         menu.Items.Add(new Forms.ToolStripMenuItem("Show dachshund", null, (_, _) => ShowDog()));
         menu.Items.Add(_pauseItem);
         menu.Items.Add(_startupItem);
+
+        var previewMenu = new Forms.ToolStripMenuItem("Preview animation");
+        foreach (var state in Enum.GetValues<CharacterState>())
+        {
+            var label = state == CharacterState.MouseReaction ? "Mouse reaction" : state.ToString();
+            var stateItem = new Forms.ToolStripMenuItem(label);
+            stateItem.Click += (_, _) =>
+            {
+                ShowDog();
+                _engine.PreviewState(state);
+            };
+            previewMenu.DropDownItems.Add(stateItem);
+        }
+        menu.Items.Add(previewMenu);
+
         menu.Items.Add(new Forms.ToolStripMenuItem("Hide for 1 hour", null, (_, _) => HideTemporarily()));
         menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add(new Forms.ToolStripMenuItem("Exit Hompike", null, (_, _) => ExitApplication()));

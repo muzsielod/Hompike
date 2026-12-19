@@ -21,7 +21,7 @@ The engine has no dependency on WPF rendering controls. It emits one frame snaps
 | Rolling | Body rotation with animated limbs and tail |
 | Mouse reaction | Alert head movement, bouncing posture, faster tail wag |
 
-The autonomous scheduler chooses weighted idle behaviors. Walking is excluded when wandering is paused. Mouse entry and clicks temporarily override the current state.
+The autonomous scheduler chooses weighted idle behaviors. Walking is excluded when wandering is paused. Mouse entry and clicks temporarily override the current state. The tray menu's **Preview animation** submenu exposes every state, making each animation directly testable without waiting for the autonomous scheduler.
 
 ## Interaction
 

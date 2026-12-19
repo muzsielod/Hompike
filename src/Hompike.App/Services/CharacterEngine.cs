@@ -51,6 +51,25 @@ public sealed class CharacterEngine : IDisposable
     public void ReactToMouse() => EnterState(CharacterState.MouseReaction, 1.45);
     public void Pet() => EnterState(CharacterState.MouseReaction, 2.15);
 
+    /// <summary>
+    /// Forces a state temporarily so each animation can be inspected on demand.
+    /// </summary>
+    public void PreviewState(CharacterState state)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        var duration = state switch
+        {
+            CharacterState.Rolling => 2.2,
+            CharacterState.Sleeping => 5.5,
+            CharacterState.MouseReaction => 2.1,
+            _ => 4.0
+        };
+
+        EnterState(state, duration);
+        PublishFrame(0);
+    }
+
     private void OnTick(object? sender, EventArgs e)
     {
         var now = Stopwatch.GetTimestamp();

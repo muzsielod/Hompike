@@ -34,7 +34,7 @@ The current character is drawn in WPF vector graphics. The drawing is deliberate
 - Autonomous idle behavior and randomized state transitions
 - Walking movement constrained to the primary monitor's work area
 - Mouse tracking, greeting reaction, and petting reaction
-- System-tray menu to pause wandering, hide temporarily, enable startup, show, or exit
+- System-tray menu to pause wandering, preview each of the seven animations, hide temporarily, enable startup, show, or exit
 - Optional Windows startup registration (off by default)
 - Settings persisted under `%LOCALAPPDATA%\Hompike`
 
