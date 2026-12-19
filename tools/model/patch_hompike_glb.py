@@ -27,6 +27,33 @@ replace_once(
     ("ear_near", "head", (1.62,1.76,0.29)),''', "tongue bone")
 
 replace_once(
+'''AXIAL=[(-1.55,"pelvis"),(-0.75,"spine_rear"),(-0.08,"spine_mid"),(0.67,"chest"),(1.24,"neck"),(1.88,"head")]''',
+'''AXIAL=[(-1.55,"pelvis"),(-0.75,"spine_rear"),(-0.08,"spine_mid"),(0.67,"chest"),(1.24,"neck"),(1.88,"head")]
+
+def body_weight(p):
+    """Blend torso underside into all four upper legs at the anatomical roots."""
+    x,y,z = map(float,p)
+    base = blend_x_weights(x,AXIAL)
+    underside = float(np.clip((0.94-y)/0.38,0.0,1.0))
+    front = 0.48 * math.exp(-((x-0.98)/0.52)**2 * 1.65) * underside
+    hind  = 0.46 * math.exp(-((x+1.17)/0.48)**2 * 1.75) * underside
+    near = float(np.clip((z+0.22)/0.44,0.0,1.0))
+    additions = [
+        ("front_upper_near", front*near),
+        ("front_upper_far", front*(1.0-near)),
+        ("hind_upper_near", hind*near),
+        ("hind_upper_far", hind*(1.0-near)),
+    ]
+    total = sum(weight for _,weight in additions)
+    result = [(bone,weight*(1.0-total)) for bone,weight in base]
+    result.extend((bone,weight) for bone,weight in additions if weight>1e-7)
+    return result''', "torso/leg shared skin weights")
+
+replace_once(
+'''],"Smooth black coat",lambda p:blend_x_weights(p[0],AXIAL),rings=44,per_span=7)''',
+'''],"Smooth black coat",lambda p:body_weight(p),rings=44,per_span=7)''', "torso underside uses limb weights")
+
+replace_once(
 '''# A very small, low-contrast white fleck exactly on the crown between the ears.
 ellipsoid((1.72,1.985,0),(0.014,0.004,0.012),"Crown fleck","head",seg=20,rings=12)
 
@@ -57,9 +84,11 @@ ellipsoid((2.79,1.205,0),(0.070,0.018,0.034),"Soft pink tongue","tongue",seg=20,
 # No chest bib: preserve the classic clean black saddle and tan face/leg points.
 
 def attachment_weight(parent, limb, p):
-    # Smoothly transition from the torso's skin to the upper-leg skin.
+    # Front shoulders meet a chest/neck blend; rear hips meet the pelvis.
     t=np.clip((0.90-p[1])/(0.90-0.32),0.0,1.0)
     t=t*t*(3.0-2.0*t)
+    if parent == "chest":
+        return [("chest",0.44*(1.0-t)),("neck",0.56*(1.0-t)),(limb,t)]
     return [(parent,1.0-t),(limb,t)]
 
 # Each leg is built from two overlapping, independently weighted segments plus
@@ -105,9 +134,13 @@ for kind,side in [("front",1),("front",-1),("hind",1),("hind",-1)]:
     else:
         shoulder_center = (-1.17,0.67,side*0.30)
         shoulder_radii = (0.23,0.22,0.16)
+    if kind == "front":
+        cuff_weights = [("chest",0.23),("neck",0.29),(upper,0.48)]
+    else:
+        cuff_weights = [(root_parent,0.52),(upper,0.48)]
     ellipsoid(shoulder_center,shoulder_radii,"Smooth black coat",upper,
               seg=26,rings=18,
-              weight_fn=lambda p,par=root_parent,b=upper:[(par,0.52),(b,0.48)])
+              weight_fn=lambda p,w=cuff_weights:w)
     loft(upper_path,"Smooth black coat",
          lambda p,b=upper,par=root_parent:attachment_weight(par,b,p),rings=24,per_span=7)
     loft(lower_path,"Warm tan markings",
@@ -178,16 +211,23 @@ CLIPS={"Standing":(3.2,pose_idle),"Walking":(1.15,pose_walk),"Sitting":(2.0,pose
 
 def pose_groom(t):
     a={b[0]:0.0 for b in BONES}
-    # The long neck folds back and down; the head turns toward the hindquarters.
-    a['neck']=140+3.0*math.sin(t*2.6)
-    a['head']=68+7.0*math.sin(t*5.2)
-    a['ear_near']=10+5.0*math.sin(t*4.1)
-    a['ear_far']=-8-4.0*math.sin(t*4.1)
-    a['front_upper_near']=-8; a['front_lower_near']=-18
-    a['front_upper_far']=-5; a['front_lower_far']=-8
-    a['tail_1']=12+2*math.sin(t*4.0)
-    a['tail_2']=10+4*math.sin(t*4.0+.4)
-    a['tail_3']=8+5*math.sin(t*4.0+.8)
+    # Supported crouch and gentle C-shaped back flex. Keep the muzzle oriented
+    # toward the rear flank, but limit total neck/head rotation to avoid inversion.
+    a['spine_rear']=-8.0+1.0*math.sin(t*1.7)
+    a['spine_mid']=20.0+1.5*math.sin(t*1.7+0.4)
+    a['chest']=10.0+1.0*math.sin(t*1.7+0.8)
+    a['neck']=-74.0+2.5*math.sin(t*2.6)
+    a['head']=-55.0+5.0*math.sin(t*5.2)
+    a['ear_near']=9+5.0*math.sin(t*4.1)
+    a['ear_far']=-7-4.0*math.sin(t*4.1)
+    # Front feet remain planted. Rear joints flex slightly to support the curl.
+    a['front_upper_near']=-3; a['front_lower_near']=8
+    a['front_upper_far']=-3; a['front_lower_far']=8
+    a['hind_upper_near']=12; a['hind_lower_near']=-20
+    a['hind_upper_far']=12; a['hind_lower_far']=-20
+    a['tail_1']=14+2*math.sin(t*4.0)
+    a['tail_2']=12+4*math.sin(t*4.0+.4)
+    a['tail_3']=9+5*math.sin(t*4.0+.8)
     # Short tongue flicks rather than a permanently protruding tongue.
     a['tongue']=10+20*max(0.0,math.sin(t*8.5))
     return a,0.0
@@ -209,8 +249,8 @@ replace_once(
         if clip_name=="Grooming":
             pulse=max(0.0,math.sin(float(t)*8.5))
             head_translations.extend([
-                head_base[0]+0.12,
-                head_base[1]+0.30,
+                head_base[0]-0.18,
+                head_base[1]-0.10,
                 head_base[2]])
             tongue_translations.extend([
                 tongue_base[0]+0.13*pulse,
