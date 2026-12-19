@@ -19,7 +19,7 @@ public sealed class DachshundVisual : Viewport3D
     private readonly Model3DGroup _dog = new();
     private readonly Model3DGroup _head = new();
     private readonly Model3DGroup _tail = new();
-    private readonly Model3DGroup _nose = new();
+    private readonly Model3DGroup _noseGroup = new();
     private readonly List<(Model3DGroup Group, Point3D Pivot, bool Front)> _legs = new();
     private readonly List<(Model3DGroup Group, Point3D Center)> _eyes = new();
 
@@ -84,7 +84,7 @@ public sealed class DachshundVisual : Viewport3D
             new AxisAngleRotation3D(new Vector3D(0, 0, 1), frame.TailAngle),
             new Point3D(-1.62, 1.13, 0));
 
-        _nose.Transform = new ScaleTransform3D(
+        _noseGroup.Transform = new ScaleTransform3D(
             new Vector3D(frame.NosePulse, frame.NosePulse, frame.NosePulse),
             new Point3D(2.70, 1.26, 0));
 
@@ -144,13 +144,13 @@ public sealed class DachshundVisual : Viewport3D
         AddEllipsoid(_head, new Point3D(2.05, 1.83, -0.34), 0.16, 0.075, 0.095, _tanLight);
         AddEllipsoid(_head, new Point3D(2.18, 1.22, 0), 0.59, 0.34, 0.47, _tan);
         AddEllipsoid(_head, new Point3D(2.43, 1.17, 0), 0.34, 0.245, 0.34, _tanLight);
-        AddEllipsoid(_nose, new Point3D(2.70, 1.26, 0), 0.17, 0.145, 0.205, _nose);
+        AddEllipsoid(_noseGroup, new Point3D(2.70, 1.26, 0), 0.17, 0.145, 0.205, _nose);
 
         // Two nostrils and a soft lower lip detail.
-        AddEllipsoid(_nose, new Point3D(2.82, 1.30, 0.095), 0.035, 0.028, 0.035, _eyeSocket);
-        AddEllipsoid(_nose, new Point3D(2.82, 1.30, -0.095), 0.035, 0.028, 0.035, _eyeSocket);
+        AddEllipsoid(_noseGroup, new Point3D(2.82, 1.30, 0.095), 0.035, 0.028, 0.035, _eyeSocket);
+        AddEllipsoid(_noseGroup, new Point3D(2.82, 1.30, -0.095), 0.035, 0.028, 0.035, _eyeSocket);
         AddEllipsoid(_head, new Point3D(2.47, 0.99, 0), 0.20, 0.055, 0.20, _tan);
-        _head.Children.Add(_nose);
+        _head.Children.Add(_noseGroup);
 
         BuildEye(2.00, 1.61, 0.535);
         BuildEye(2.00, 1.61, -0.535);
