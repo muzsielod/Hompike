@@ -37,7 +37,9 @@ internal sealed class RiggedDachshundRenderer : IDisposable
         "Digging",
         "Stretching",
         "ShakeOff",
-        "EarScratch"
+        "EarScratch",
+        "Pee",
+        "Poop"
     };
 
     private readonly Viewport3DX _viewport;
@@ -200,6 +202,8 @@ internal sealed class RiggedDachshundRenderer : IDisposable
             CharacterState.Stretching => "Stretching",
             CharacterState.ShakeOff => "ShakeOff",
             CharacterState.EarScratch => "EarScratch",
+            CharacterState.Pee => "Pee",
+            CharacterState.Poop => "Poop",
             _ => "Standing"
         };
 
