@@ -75,6 +75,8 @@ public partial class MainWindow : Window
                 CharacterState.Stretching => "Stretching",
                 CharacterState.ShakeOff => "Shake-off",
                 CharacterState.EarScratch => "Ear scratching",
+                CharacterState.Pee => "Pee (leg lift)",
+                CharacterState.Poop => "Poop (squat)",
                 _ => state.ToString()
             };
             var stateItem = new Forms.ToolStripMenuItem(label);
@@ -163,8 +165,53 @@ public partial class MainWindow : Window
             frame = frame with { FacingDirection = facing };
         }
 
+        UpdateGroundEffects(frame);
         FallbackDog.SetFrame(frame);
         _renderer.SetFrame(frame);
+    }
+
+    private void UpdateGroundEffects(CharacterFrame frame)
+    {
+        var isPee = frame.State == CharacterState.Pee;
+        var isPoop = frame.State == CharacterState.Poop;
+        PeeEffect.Visibility = isPee ? Visibility.Visible : Visibility.Collapsed;
+        PoopEffect.Visibility = isPoop ? Visibility.Visible : Visibility.Collapsed;
+
+        if (!isPee && !isPoop)
+            return;
+
+        // Effects sit just behind the hind paws. Mirror their placement when
+        // Hompike turns around so they remain behind the dog, not under its nose.
+        var left = frame.FacingDirection < 0 ? 192.0 : 68.0;
+        var top = 139.0;
+        var progress = Math.Clamp(frame.StateProgress, 0.0, 1.0);
+
+        if (isPee)
+        {
+            Canvas.SetLeft(PeeEffect, left);
+            Canvas.SetTop(PeeEffect, top);
+            var growth = Math.Clamp((progress - 0.18) / 0.58, 0.0, 1.0);
+            PeePuddle.Width = 5.0 + growth * 23.0;
+            PeePuddle.Height = 3.0 + growth * 5.5;
+            PeePuddle.Opacity = progress < 0.18 ? 0.15 : 0.92;
+            PeeDropOne.Opacity = progress is > 0.22 and < 0.76
+                ? 0.35 + 0.55 * Math.Abs(Math.Sin(progress * 31.0)) : 0.0;
+            PeeDropTwo.Opacity = progress is > 0.35 and < 0.84
+                ? 0.25 + 0.60 * Math.Abs(Math.Sin(progress * 27.0 + 1.2)) : 0.0;
+            PeeEffect.Opacity = progress > 0.90
+                ? Math.Clamp((1.0 - progress) / 0.10, 0.0, 1.0) : 1.0;
+        }
+        else
+        {
+            Canvas.SetLeft(PoopEffect, left + 2.0);
+            Canvas.SetTop(PoopEffect, top - 1.0);
+            var growth = Math.Clamp((progress - 0.38) / 0.28, 0.0, 1.0);
+            PoopEffect.RenderTransform = new ScaleTransform(
+                0.25 + growth * 0.75,
+                0.25 + growth * 0.75);
+            PoopEffect.Opacity = progress < 0.36 ? 0.0 :
+                progress > 0.92 ? Math.Clamp((1.0 - progress) / 0.08, 0.0, 1.0) : 1.0;
+        }
     }
 
     private void RebuildRoamingRoute()
