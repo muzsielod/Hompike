@@ -170,17 +170,39 @@ replace_once(
     a['tail_1']=4*math.sin(ph*.7); a['tail_2']=10*math.sin(ph*.7+.4); a['tail_3']=12*math.sin(ph*.7+.8)
     return a,0.0''',
 '''def pose_walk(t):
+    # Four complete cycles are exported as one clip. The state machine leaves
+    # the clip at its neutral phase, so the next behavior never interrupts a step.
     ph=2*math.pi*t/1.35
     a={b[0]:0.0 for b in BONES}
-    a['spine_rear']=1.2*math.sin(ph*2); a['spine_mid']=-1.4*math.sin(ph*2); a['chest']=1.1*math.sin(ph*2+0.3)
-    a['neck']=-1.2+1.0*math.sin(ph); a['head']=0.8*math.sin(ph+0.3)
-    a['ear_near']=3.5*math.sin(ph+0.9); a['ear_far']=-3.2*math.sin(ph+0.9)
-    # A low, smooth dachshund gait: reach in front, drive behind, little lift.
-    for n,off,amp in [('front_upper_near',0,15),('front_upper_far',math.pi,15),('hind_upper_near',math.pi,18),('hind_upper_far',0,18)]: a[n]=amp*math.sin(ph+off)
-    a['front_lower_near']=max(0, -a['front_upper_near'])*.48; a['front_lower_far']=max(0,-a['front_upper_far'])*.48
-    a['hind_lower_near']=max(0,a['hind_upper_near'])*.48; a['hind_lower_far']=max(0,a['hind_upper_far'])*.48
-    a['tail_1']=3.5*math.sin(ph*.7); a['tail_2']=8*math.sin(ph*.7+.4); a['tail_3']=10*math.sin(ph*.7+.8)
-    return a,0.0''',
+    a['spine_rear']=1.0*math.sin(ph*2.0)
+    a['spine_mid']=-1.1*math.sin(ph*2.0)
+    a['chest']=0.8*(math.sin(ph*2.0+0.3)-math.sin(0.3))
+    a['neck']=1.2*math.sin(ph)
+    a['head']=1.0*(math.sin(ph+0.3)-math.sin(0.3))
+    a['ear_near']=3.0*(math.sin(ph+0.9)-math.sin(0.9))
+    a['ear_far']=-2.7*(math.sin(ph+0.9)-math.sin(0.9))
+
+    pairs=[
+        ("front_upper_near",0.0,15.0,"front_lower_near","front_paw_near"),
+        ("front_upper_far",math.pi,15.0,"front_lower_far","front_paw_far"),
+        ("hind_upper_near",math.pi,18.0,"hind_lower_near","hind_paw_near"),
+        ("hind_upper_far",0.0,18.0,"hind_lower_far","hind_paw_far"),
+    ]
+    for upper,offset,amplitude,lower,paw in pairs:
+        stride=math.sin(ph+offset)
+        recovery=max(0.0,math.cos(ph+offset))
+        a[upper]=amplitude*stride
+        # A modest elbow/stifle bend during the forward recovery phase.
+        a[lower]=13.0*recovery
+        # Counter-rotate the paw against both leg segments to preserve a level pad.
+        a[paw]=-(a[upper]+a[lower])*0.78
+
+    # Tail motion is slower than the feet but completes one cycle across 4 strides.
+    slow=ph*0.25
+    a['tail_1']=2.5*(math.sin(slow+0.3)-math.sin(0.3))
+    a['tail_2']=5.5*(math.sin(slow+0.5)-math.sin(0.5))
+    a['tail_3']=7.0*(math.sin(slow+0.7)-math.sin(0.7))
+    return a,0.0''''',
 "natural walking gait")
 
 replace_once(
@@ -234,7 +256,105 @@ def pose_groom(t):
     a['tongue']=10+20*max(0.0,math.sin(t*8.5))
     return a,0.0
 
-CLIPS={"Standing":(3.2,pose_idle),"Walking":(1.35,pose_walk),"Sitting":(2.0,pose_sit),"Sleeping":(4.0,pose_sleep),"Sniffing":(2.4,pose_sniff),"MouseReaction":(1.8,pose_reaction),"Grooming":(3.8,pose_groom)}''',
+def pose_track(t):
+    a={b[0]:0.0 for b in BONES}
+    # Nose-down scent work: slow, deliberate head sweeps and tiny creeping steps.
+    a['neck']=-20.0+2.5*math.sin(t*2.0)
+    a['head']=-24.0+3.0*math.sin(t*3.4)
+    a['head_yaw']=17.0*math.sin(t*1.55)
+    a['spine_mid']=2.0*math.sin(t*1.2)
+    a['chest']=-2.0+1.0*math.sin(t*1.2)
+    for upper,lower,paw,phase in [
+        ("front_upper_near","front_lower_near","front_paw_near",0.0),
+        ("front_upper_far","front_lower_far","front_paw_far",math.pi),
+        ("hind_upper_near","hind_lower_near","hind_paw_near",math.pi),
+        ("hind_upper_far","hind_lower_far","hind_paw_far",0.0)]:
+        step=math.sin(t*2.8+phase)
+        a[upper]=5.0*step
+        a[lower]=4.0*max(0.0,math.cos(t*2.8+phase))
+        a[paw]=-(a[upper]+a[lower])*0.72
+    a['tail_1']=2.5*math.sin(t*1.4)
+    a['tail_2']=4.0*math.sin(t*1.4+0.4)
+    a['tail_3']=5.0*math.sin(t*1.4+0.7)
+    return a,0.0
+
+def pose_dig(t):
+    a={b[0]:0.0 for b in BONES}
+    # Alternating rapid forepaw strokes with the hindquarters braced.
+    stroke=math.sin(t*10.0)
+    near=max(0.0,stroke)
+    far=max(0.0,-stroke)
+    a['spine_rear']=2.0
+    a['spine_mid']=3.0+0.6*math.sin(t*5.0)
+    a['chest']=-7.0
+    a['neck']=-25.0
+    a['head']=-19.0+2.0*math.sin(t*5.0)
+    a['front_upper_near']=17.0*near-3.0
+    a['front_upper_far']=17.0*far-3.0
+    a['front_lower_near']=24.0*near
+    a['front_lower_far']=24.0*far
+    a['front_paw_near']=-(a['front_upper_near']+a['front_lower_near'])*0.55-11.0
+    a['front_paw_far']=-(a['front_upper_far']+a['front_lower_far'])*0.55-11.0
+    a['hind_upper_near']=4.0; a['hind_upper_far']=4.0
+    a['hind_lower_near']=-4.0; a['hind_lower_far']=-4.0
+    a['tail_1']=7.0+2.0*math.sin(t*5.0)
+    a['tail_2']=12.0+5.0*math.sin(t*5.0+0.4)
+    a['tail_3']=14.0+6.0*math.sin(t*5.0+0.8)
+    return a,0.0
+
+def pose_stretch(t):
+    a={b[0]:0.0 for b in BONES}
+    # Play-bow stretch: chest low, forelegs reaching, hindquarters braced.
+    a['spine_rear']=-7.0
+    a['spine_mid']=9.0
+    a['chest']=-17.0
+    a['neck']=-17.0
+    a['head']=-13.0
+    for side in ("near","far"):
+        a[f'front_upper_{side}']=20.0
+        a[f'front_lower_{side}']=-9.0
+        a[f'front_paw_{side}']=-(a[f'front_upper_{side}']+a[f'front_lower_{side}'])*0.75
+        a[f'hind_upper_{side}']=-10.0
+        a[f'hind_lower_{side}']=8.0
+        a[f'hind_paw_{side}']=-(a[f'hind_upper_{side}']+a[f'hind_lower_{side}'])*0.75
+    a['tail_1']=5.0; a['tail_2']=8.0; a['tail_3']=10.0
+    return a,0.0
+
+def pose_shake(t):
+    a={b[0]:0.0 for b in BONES}
+    shake=math.sin(t*24.0)
+    a['spine_rear']=3.0*shake
+    a['spine_mid']=-4.0*shake
+    a['chest']=3.5*math.sin(t*24.0+0.35)
+    a['neck']=7.0*shake
+    a['head']=13.0*math.sin(t*24.0+0.55)
+    a['head_yaw']=5.0*math.sin(t*21.0)
+    a['ear_near']=22.0*math.sin(t*24.0+0.7)
+    a['ear_far']=-20.0*math.sin(t*24.0+0.7)
+    a['tail_1']=8.0*math.sin(t*12.0)
+    a['tail_2']=18.0*math.sin(t*12.0+0.4)
+    a['tail_3']=22.0*math.sin(t*12.0+0.8)
+    return a,0.0
+
+def pose_ear_scratch(t):
+    a={b[0]:0.0 for b in BONES}
+    kick=max(0.0,math.sin(t*9.0))
+    a['neck']=4.0
+    a['head']=8.0+2.0*math.sin(t*2.0)
+    a['head_yaw']=12.0
+    a['spine_mid']=2.0
+    # Lift the near hind paw and flex the hock in short scratching beats.
+    a['hind_upper_near']=-42.0
+    a['hind_lower_near']=72.0+25.0*kick
+    a['hind_paw_near']=-(a['hind_upper_near']+a['hind_lower_near'])*0.55
+    a['hind_upper_far']=3.0
+    a['hind_lower_far']=-3.0
+    a['front_upper_near']=-2.0; a['front_upper_far']=-2.0
+    a['front_lower_near']=3.0; a['front_lower_far']=3.0
+    a['tail_1']=3.0; a['tail_2']=5.0; a['tail_3']=7.0
+    return a,0.0
+
+CLIPS={"Standing":(6.4,pose_idle),"Walking":(5.4,pose_walk),"Sitting":(3.2,pose_sit),"Sleeping":(6.0,pose_sleep),"Sniffing":(3.2,pose_sniff),"MouseReaction":(2.4,pose_reaction),"Grooming":(4.0,pose_groom),"Tracking":(4.8,pose_track),"Digging":(2.4,pose_dig),"Stretching":(3.2,pose_stretch),"ShakeOff":(1.8,pose_shake),"EarScratch":(3.0,pose_ear_scratch)}
 "grooming animation")
 
 replace_once(
@@ -249,10 +369,11 @@ replace_once(
     head_translations=[]; tongue_translations=[]
     for t in times:
         if clip_name=="Grooming":
-            pulse=max(0.0,math.sin(float(t)*8.5))
+            envelope=pose_envelope(clip_name,float(t),duration)
+            pulse=max(0.0,math.sin(float(t)*8.5))*envelope
             head_translations.extend([
-                head_base[0]-0.18,
-                head_base[1]-0.10,
+                head_base[0]-0.18*envelope,
+                head_base[1]-0.10*envelope,
                 head_base[2]])
             tongue_translations.extend([
                 tongue_base[0]+0.13*pulse,
@@ -271,6 +392,30 @@ replace_once(
 
     animations.append({"name":clip_name,"samplers":samplers,"channels":channels})''',
 "grooming head/tongue animation channels")
+
+replace_once(
+'''animations=[]
+for clip_name,(duration,fn) in CLIPS.items():''',
+'''animations=[]
+def pose_envelope(clip_name,t,duration):
+    if clip_name == "Walking":
+        return 1.0
+    fade=0.32
+    def smooth(value):
+        value=float(np.clip(value,0.0,1.0))
+        return value*value*(3.0-2.0*value)
+    return min(smooth(t/fade),smooth((duration-t)/fade))
+
+for clip_name,(duration,fn) in CLIPS.items():''', "neutral-pose action envelope")
+
+replace_once(
+'''    for t in times:
+        _,offset=fn(float(t)); base=BONE_POS['pelvis']; translations.extend([base[0],base[1]+offset,base[2]])''',
+'''    for t in times:
+        _,offset=fn(float(t))
+        envelope=pose_envelope(clip_name,float(t),duration)
+        base=BONE_POS['pelvis']
+        translations.extend([base[0],base[1]+offset*envelope,base[2]])''', "fade pelvis offsets")
 
 replace_once(
 '''def qz(deg):
@@ -293,10 +438,12 @@ replace_once(
             pose,_=fn(float(t)); quats.extend(qz(pose[bone_name]))''',
 '''        for t in times:
             pose,_=fn(float(t))
-            if clip_name=="Grooming" and bone_name=="head":
-                quats.extend(qzy(pose[bone_name],pose.get("head_yaw",0.0)))
+            envelope=pose_envelope(clip_name,float(t),duration)
+            pitch=pose[bone_name]*envelope
+            if bone_name=="head" and "head_yaw" in pose:
+                quats.extend(qzy(pitch,pose.get("head_yaw",0.0)*envelope))
             else:
-                quats.extend(qz(pose[bone_name]))''', "grooming yaw animation")
+                quats.extend(qz(pitch))''', "grooming yaw animation")
 
 path.write_text(source, encoding="utf-8")
 print("Patched", path, "with", len(source.splitlines()), "lines")
