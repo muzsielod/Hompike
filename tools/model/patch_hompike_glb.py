@@ -617,5 +617,53 @@ for kind,side in [("front",1),("front",-1),("hind",1),("hind",-1)]:''',
 '''# Separate leg shells are disabled; all four limbs are part of the unified SDF surface.
 for kind,side in []:''', "remove separate limb surfaces")
 
+replace_once(
+'''CLIPS={"Standing":(6.4,pose_idle),"Walking":(5.4,pose_walk),"Sitting":(3.2,pose_sit),"Sleeping":(6.0,pose_sleep),"Sniffing":(3.2,pose_sniff),"MouseReaction":(2.4,pose_reaction),"Grooming":(4.0,pose_groom),"Tracking":(4.8,pose_track),"Digging":(2.4,pose_dig),"Stretching":(3.2,pose_stretch),"ShakeOff":(1.8,pose_shake),"EarScratch":(3.0,pose_ear_scratch)}''',
+'''def pose_pee(t):
+    a={b[0]:0.0 for b in BONES}
+    # Balanced male-dog-style hind-leg lift; the opposite paw remains planted.
+    a['spine_rear']=-2.0
+    a['spine_mid']=1.5
+    a['chest']=1.0
+    a['neck']=-4.0+1.0*math.sin(t*1.8)
+    a['head']=-3.0
+    a['hind_upper_near']=-38.0
+    a['hind_lower_near']=72.0
+    a['hind_paw_near']=-27.0
+    a['hind_upper_far']=3.0
+    a['hind_lower_far']=-4.0
+    a['hind_paw_far']=1.0
+    a['front_upper_near']=-2.0
+    a['front_upper_far']=-2.0
+    a['tail_1']=18.0+1.5*math.sin(t*2.7)
+    a['tail_2']=15.0+2.0*math.sin(t*2.7+0.3)
+    a['tail_3']=12.0+2.5*math.sin(t*2.7+0.6)
+    return a,0.0
+
+def pose_poop(t):
+    a={b[0]:0.0 for b in BONES}
+    # Low, stable squat: rear legs fold, spine rounds gently and tail lifts.
+    a['spine_rear']=-7.0+1.0*math.sin(t*2.0)
+    a['spine_mid']=12.0+1.0*math.sin(t*2.0+0.3)
+    a['chest']=-5.0
+    a['neck']=-17.0+1.5*math.sin(t*2.2)
+    a['head']=-10.0+1.5*math.sin(t*2.6)
+    a['front_upper_near']=-5.0
+    a['front_upper_far']=-5.0
+    a['front_lower_near']=8.0
+    a['front_lower_far']=8.0
+    a['hind_upper_near']=24.0
+    a['hind_upper_far']=24.0
+    a['hind_lower_near']=-48.0
+    a['hind_lower_far']=-48.0
+    a['hind_paw_near']=18.0
+    a['hind_paw_far']=18.0
+    a['tail_1']=19.0
+    a['tail_2']=17.0
+    a['tail_3']=14.0
+    return a,-0.075
+
+CLIPS={"Standing":(6.4,pose_idle),"Walking":(5.4,pose_walk),"Sitting":(3.2,pose_sit),"Sleeping":(6.0,pose_sleep),"Sniffing":(3.2,pose_sniff),"MouseReaction":(2.4,pose_reaction),"Grooming":(4.0,pose_groom),"Tracking":(4.8,pose_track),"Digging":(2.4,pose_dig),"Stretching":(3.2,pose_stretch),"ShakeOff":(1.8,pose_shake),"EarScratch":(3.0,pose_ear_scratch),"Pee":(4.8,pose_pee),"Poop":(5.2,pose_poop)}''', "potty behavior clips")
+
 path.write_text(source, encoding="utf-8")
 print("Patched", path, "with", len(source.splitlines()), "lines")
