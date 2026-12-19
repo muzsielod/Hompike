@@ -119,6 +119,7 @@ public partial class MainWindow : Window
             Debug.WriteLine($"Hompike rigged model unavailable; using fallback renderer: {modelError}");
         }
 
+        _engine.PreviewState(CharacterState.Walking);
         _engine.Start();
 
         if (Environment.GetCommandLineArgs().Contains("--background", StringComparer.OrdinalIgnoreCase))
