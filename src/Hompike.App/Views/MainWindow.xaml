@@ -46,5 +46,48 @@
             <hx:DirectionalLight3D Color="#FFF6EBDD" Direction="-1,-3,-4" />
             <hx:DirectionalLight3D Color="#FF505B6D" Direction="3,-1,2" />
         </hx:Viewport3DX>
+
+        <Canvas x:Name="GroundEffects"
+                IsHitTestVisible="False"
+                ClipToBounds="False">
+            <Canvas x:Name="PeeEffect"
+                    Width="40"
+                    Height="20"
+                    Visibility="Collapsed"
+                    RenderTransformOrigin="0.5,0.5">
+                <Ellipse x:Name="PeePuddle"
+                         Canvas.Left="3" Canvas.Top="10"
+                         Width="5" Height="3"
+                         Fill="#E8F0C52A"
+                         Stroke="#D1B68B17"
+                         StrokeThickness="0.8"/>
+                <Ellipse x:Name="PeeDropOne"
+                         Canvas.Left="11" Canvas.Top="5"
+                         Width="3" Height="4"
+                         Fill="#E8E6C025"/>
+                <Ellipse x:Name="PeeDropTwo"
+                         Canvas.Left="18" Canvas.Top="2"
+                         Width="2.5" Height="3.5"
+                         Fill="#DDE6B91D"/>
+            </Canvas>
+
+            <Canvas x:Name="PoopEffect"
+                    Width="34"
+                    Height="22"
+                    Visibility="Collapsed"
+                    RenderTransformOrigin="0.5,0.5">
+                <Ellipse Canvas.Left="2" Canvas.Top="14"
+                         Width="29" Height="7"
+                         Fill="#AA24160F"/>
+                <Path x:Name="PoopPile"
+                      Data="M 4,16 C 3,12 7,10 11,11 C 8,8 10,4 15,5 C 19,5 20,8 18,10 C 24,7 29,10 28,14 C 27,17 22,18 16,18 L 7,18 Z"
+                      Fill="#FF704326"
+                      Stroke="#FF4D2B19"
+                      StrokeThickness="0.9"/>
+                <Ellipse Canvas.Left="13" Canvas.Top="6"
+                         Width="5" Height="2.2"
+                         Fill="#66D59B63"/>
+            </Canvas>
+        </Canvas>
     </Grid>
 </Window>
