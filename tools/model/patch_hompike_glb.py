@@ -58,7 +58,7 @@ ellipsoid((2.79,1.205,0),(0.070,0.018,0.034),"Soft pink tongue","tongue",seg=20,
 
 def attachment_weight(parent, limb, p):
     # Smoothly transition from the torso's skin to the upper-leg skin.
-    t=np.clip((0.90-p[1])/(0.90-0.58),0.0,1.0)
+    t=np.clip((0.90-p[1])/(0.90-0.32),0.0,1.0)
     t=t*t*(3.0-2.0*t)
     return [(parent,1.0-t),(limb,t)]
 
@@ -97,6 +97,17 @@ for kind,side in [("front",1),("front",-1),("hind",1),("hind",-1)]:
     # The upper segment blends from the torso bone into the upper-leg bone
     # over its first section. This keeps the shoulder/hip skin continuously attached.
     root_parent = "chest" if kind == "front" else "pelvis"
+    # Add a broad, blended shoulder/hip cuff where the leg enters the torso.
+    # It overlaps the underside of the body and the first upper-leg section.
+    if kind == "front":
+        shoulder_center = (0.99,0.70,side*0.30)
+        shoulder_radii = (0.19,0.21,0.145)
+    else:
+        shoulder_center = (-1.17,0.67,side*0.30)
+        shoulder_radii = (0.23,0.22,0.16)
+    ellipsoid(shoulder_center,shoulder_radii,"Smooth black coat",upper,
+              seg=26,rings=18,
+              weight_fn=lambda p,par=root_parent,b=upper:[(par,0.52),(b,0.48)])
     loft(upper_path,"Smooth black coat",
          lambda p,b=upper,par=root_parent:attachment_weight(par,b,p),rings=24,per_span=7)
     loft(lower_path,"Warm tan markings",
