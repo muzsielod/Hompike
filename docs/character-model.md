@@ -1,24 +1,26 @@
 # Rigged dachshund model
 
-## First integrated asset
+## Connected lower-body asset
 
-The initial character asset is a glTF 2.0 binary (GLB) generated deterministically by generate_hompike_glb.py. It includes:
+The glTF 2.0 GLB is generated deterministically by `generate_hompike_glb.py`. The torso and all four legs are now generated as one implicit smooth-union surface and checked to contain exactly one connected volume before meshing. This replaces independent torso/leg shells that could open at the shoulders or hips during skeletal animation.
 
-- One skinned dog mesh split into material primitives.
-- A 23-joint armature for spine, chest, neck, head, ears, legs, paws and tail.
+The surface is skinned to the existing 23-joint armature. Skin influences blend from the torso bones into each upper leg, then through the elbow/hock and paw bones. The tan lower-leg and paw regions are material assignments on the same surface, not separately positioned limb objects.
+
+The asset also includes:
 - PBR materials for the black coat, tan points, eyes, nose, ears and small crown fleck.
 - Embedded coat base-colour, tangent normal and metallic/roughness textures.
-- Six clips named Standing, Walking, Sitting, Sleeping, Sniffing and MouseReaction.
+- Twelve named clips: Standing, Walking, Sitting, Sleeping, Sniffing, MouseReaction, Grooming, Tracking, Digging, Stretching, ShakeOff and EarScratch.
+- A low, ground-covering four-cycle gait and neutral-pose envelopes for action clips.
 
-The model is deliberately procedural at this stage. Its geometry and silhouette are an original smooth-mesh foundation, not a claim of final photorealism.
+The model remains a deterministic procedural smooth-mesh foundation, not a claim of final photorealism.
 
 ## Runtime pipeline
 
-GitHub Actions restores the compressed Python model-generator source, installs its build-only requirements, generates the GLB and writes a compressed copy to the WPF Assets directory. The project embeds that copy as an assembly resource.
+GitHub Actions restores the compressed Python model-generator source, installs its build-only requirements, generates and validates the GLB, and writes a compressed copy to the WPF Assets directory. The project embeds that copy as an assembly resource.
 
-At runtime, RiggedDachshundRenderer decompresses the stream in memory, imports GLB through Helix Toolkit Assimp, attaches the imported scene to the DirectX viewport and advances the selected skeletal clip on WPF's rendering event.
+At runtime, `RiggedDachshundRenderer` decompresses the stream in memory, imports GLB through Helix Toolkit Assimp, attaches the imported scene to the DirectX viewport and advances the selected skeletal clip on WPF's rendering event. Re-selecting the same tray preview restarts that clip using a state sequence number.
 
-The existing WPF Viewport3D model remains visible if the embedded asset is absent or import fails. This provides a graceful fallback during development and on unsupported graphics configurations.
+The tray tooltip reports whether the rigged 3D model loaded or the procedural WPF fallback is active. The fallback includes simpler action poses and broader shoulder/hip overlaps.
 
 ## Regenerating
 
@@ -29,4 +31,5 @@ From the repository root, first decompress the generator source:
 Then run:
 
     python -m pip install -r tools/model/requirements.txt
+    python tools/model/patch_hompike_glb.py
     python tools/model/generate_hompike_glb.py

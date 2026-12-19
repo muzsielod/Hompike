@@ -6,7 +6,7 @@ Hompike is a lightweight Windows 11 desktop companion featuring an original smoo
 
 The desktop shell remains a transparent, always-on-top 300 x 175 WPF window. Its behavior engine still provides six states: Standing, Walking, Sitting, Sleeping, Sniffing, and reacting to the mouse.
 
-The visual layer now has a first rigged-model implementation. The custom GLB asset contains a smooth, long-and-low dachshund mesh, black coat with subtle surface textures, warm tan points, floppy ears, brown eyes, a curled tail and the tiny low-contrast crown fleck. It has a 23-joint skin and six named animation clips. The runtime renderer uses Helix Toolkit WPF/DirectX with Assimp import, PBR materials and skeletal animation. The old WPF mesh renderer is retained as a fallback.
+The rigged GLB asset contains a smooth, long-and-low dachshund with black coat, warm tan points, floppy ears, brown eyes, curled tail and the tiny low-contrast crown fleck. The torso and all four legs are generated as one connected smooth-union surface, with skin weights blending across shoulders, hips, elbows, hocks and paws. It uses a 23-joint skin and twelve animation clips. The runtime renderer uses Helix Toolkit WPF/DirectX with Assimp import, PBR materials and skeletal animation. The WPF mesh renderer is retained as a simpler fallback.
 
 This is an original procedural smooth-mesh model and a foundation for the next sculpting pass; it is not being presented as a finished photorealistic sculpt yet. The next refinement is to improve the anatomical transitions and face/ear forms using the first Windows runtime screenshots.
 
@@ -16,7 +16,7 @@ This is an original procedural smooth-mesh model and a foundation for the next s
 - Helix Toolkit WPF.SharpDX and Assimp importer, version 3.1.2
 - DirectX 11 rendering with a transparent D3DImage viewport
 - glTF 2.0 / GLB model, 23-joint skin and six skeletal clips
-- Python 3.12, NumPy and Pillow are build-time model-generation tools only
+- Python 3.12, NumPy, Pillow, SciPy and scikit-image are build-time model-generation tools only
 - Published application is self-contained and does not require Python or separate model files
 - Local settings only; no account, analytics, network calls, or cloud dependency at runtime
 
@@ -33,12 +33,13 @@ This is an original procedural smooth-mesh model and a foundation for the next s
 
 ## Model generation
 
-The deterministic model source is stored in compressed form in tools/model. GitHub Actions restores it, installs the build-only requirements, generates the GLB and embeds a compressed copy into the executable.
+The deterministic model source is stored in compressed form in tools/model. GitHub Actions restores it, applies the anatomy/animation refinements, installs the build-only requirements, generates the GLB, checks that the torso/leg volume is connected, and embeds a compressed copy into the executable.
 
 For a development checkout, decompress and run the source with Python 3.12:
 
     python -c "import gzip,pathlib; p=pathlib.Path('tools/model'); (p/'generate_hompike_glb.py').write_bytes(gzip.decompress((p/'generate_hompike_glb.py.gz').read_bytes()))"
     python -m pip install -r tools/model/requirements.txt
+    python tools/model/patch_hompike_glb.py
     python tools/model/generate_hompike_glb.py
 
 ## Build on Windows
