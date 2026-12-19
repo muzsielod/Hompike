@@ -206,8 +206,12 @@ internal sealed class RiggedDachshundRenderer : IDisposable
             return;
 
         if (!_clips.TryGetValue(requestedClip, out var nextClip))
+        {
+            Debug.WriteLine($"Hompike animation clip unavailable: {requestedClip}. Loaded clips: {string.Join(", ", _clips.Keys)}");
             return;
+        }
 
+        Debug.WriteLine($"Hompike animation switched to: {requestedClip}");
         _activeClip = nextClip;
         _activeClipName = requestedClip;
         _activeClip.RepeatMode = AnimationRepeatMode.Loop;

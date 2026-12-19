@@ -445,5 +445,174 @@ replace_once(
             else:
                 quats.extend(qz(pitch))''', "grooming yaw animation")
 
+
+# Replace the independently swept torso and four independently swept legs with
+# a single implicit surface. Its skin weights interpolate from torso bones into
+# upper/lower limb bones, so there is no mesh seam to pull open.
+replace_once(
+'''import gzip, json, math, os, struct, random
+from dataclasses import dataclass
+from pathlib import Path
+import numpy as np
+from PIL import Image, ImageFilter''',
+'''import gzip, json, math, os, struct, random
+from dataclasses import dataclass
+from pathlib import Path
+import numpy as np
+from PIL import Image, ImageFilter
+from skimage.measure import marching_cubes''', "connected mesh dependencies")
+
+replace_once(
+'''loft([
+    (-1.83,1.00,0.055,0.08),(-1.70,0.98,0.22,0.26),(-1.46,0.94,0.34,0.38),
+    (-1.10,0.91,0.375,0.43),(-0.66,0.90,0.36,0.405),(-0.20,0.91,0.35,0.39),
+    (0.25,0.94,0.38,0.42),(0.66,0.98,0.42,0.47),(0.98,1.04,0.39,0.43),
+    (1.24,1.13,0.30,0.34),(1.43,1.25,0.16,0.20),(1.52,1.30,0.055,0.08)
+],"Smooth black coat",lambda p:body_weight(p),rings=44,per_span=7)''',
+'''def build_connected_body_and_legs():
+    """Create one watertight torso-and-four-legs surface using a smooth SDF union."""
+    step=0.032
+    xs=np.arange(-1.98,1.66,step,dtype=np.float32)
+    ys=np.arange(-0.035,1.60,step,dtype=np.float32)
+    zs=np.arange(-0.64,0.645,step,dtype=np.float32)
+    X,Y,Z=np.meshgrid(xs,ys,zs,indexing="ij")
+
+    body_x=np.asarray([-1.83,-1.70,-1.46,-1.10,-0.66,-0.20,0.25,0.66,0.98,1.24,1.43,1.52],dtype=np.float32)
+    body_y=np.asarray([1.00,0.98,0.94,0.91,0.90,0.91,0.94,0.98,1.04,1.13,1.25,1.30],dtype=np.float32)
+    body_ry=np.asarray([0.08,0.22,0.34,0.375,0.36,0.35,0.38,0.42,0.39,0.30,0.16,0.055],dtype=np.float32)
+    body_rz=np.asarray([0.08,0.26,0.38,0.43,0.405,0.39,0.42,0.47,0.43,0.34,0.20,0.08],dtype=np.float32)
+    cy=np.interp(X,body_x,body_y)
+    ry=np.maximum(0.035,np.interp(X,body_x,body_ry))
+    rz=np.maximum(0.035,np.interp(X,body_x,body_rz))
+    radial=(np.sqrt(((Y-cy)/ry)**2+(Z/rz)**2)-1.0)*np.minimum(ry,rz)
+    axial=np.maximum(body_x[0]-X,X-body_x[-1])
+
+    def smooth_min(a,b,k):
+        h=np.maximum(k-np.abs(a-b),0.0)/k
+        return np.minimum(a,b)-h*h*k*0.25
+
+    def smooth_max(a,b,k):
+        return -smooth_min(-a,-b,k)
+
+    field=smooth_max(radial,axial,0.12)
+
+    limb_specs=[]
+    for kind,side in [("front",1),("front",-1),("hind",1),("hind",-1)]:
+        tag="near" if side>0 else "far"
+        if kind=="front":
+            parent="chest"
+            upper=f"front_upper_{tag}"; lower=f"front_lower_{tag}"; paw=f"front_paw_{tag}"
+            path=[
+                (0.97,1.075,side*0.285,0.185),
+                (0.985,0.84,side*0.305,0.158),
+                (1.02,0.60,side*0.325,0.118),
+                (1.055,0.395,side*0.345,0.090),
+                (1.12,0.205,side*0.355,0.066)]
+            paw_center=(1.16,0.115,side*0.36); paw_radii=(0.16,0.085,0.108)
+        else:
+            parent="pelvis"
+            upper=f"hind_upper_{tag}"; lower=f"hind_lower_{tag}"; paw=f"hind_paw_{tag}"
+            path=[
+                (-1.18,1.075,side*0.275,0.225),
+                (-1.17,0.76,side*0.300,0.192),
+                (-1.30,0.52,side*0.325,0.142),
+                (-1.39,0.365,side*0.345,0.102),
+                (-1.29,0.195,side*0.355,0.068)]
+            paw_center=(-1.27,0.115,side*0.36); paw_radii=(0.175,0.085,0.112)
+
+        limb_specs.append((kind,side,parent,upper,lower,paw,path,paw_center,paw_radii))
+        limb_field=np.full(X.shape,1e3,dtype=np.float32)
+        for pa,pb in zip(path[:-1],path[1:]):
+            a=np.asarray(pa[:3],dtype=np.float32); b=np.asarray(pb[:3],dtype=np.float32)
+            ab=b-a; denom=float(np.dot(ab,ab))
+            t=np.clip(((X-a[0])*ab[0]+(Y-a[1])*ab[1]+(Z-a[2])*ab[2])/max(denom,1e-8),0.0,1.0)
+            qx=a[0]+t*ab[0]; qy=a[1]+t*ab[1]; qz=a[2]+t*ab[2]
+            radius=pa[3]+(pb[3]-pa[3])*t
+            segment_sdf=np.sqrt((X-qx)**2+(Y-qy)**2+(Z-qz)**2)-radius
+            limb_field=smooth_min(limb_field,segment_sdf,0.055)
+
+        px,py,pz=paw_center; rx,ryp,rzp=paw_radii
+        paw_sdf=(np.sqrt(((X-px)/rx)**2+((Y-py)/ryp)**2+((Z-pz)/rzp)**2)-1.0)*min(rx,ryp,rzp)
+        limb_field=smooth_min(limb_field,paw_sdf,0.075)
+        field=smooth_min(field,limb_field,0.13)
+
+    # A single scalar field guarantees there are no independently moving limb shells.
+    from scipy.ndimage import label as connected_label
+    component_count=connected_label(field<0.0)[1]
+    if component_count != 1:
+        raise RuntimeError(f"Connected body/leg volume should be one component; found {component_count}.")
+
+    vertices,faces,normals,_=marching_cubes(
+        field.astype(np.float32),level=0.0,spacing=(step,step,step),
+        gradient_direction="ascent",allow_degenerate=False)
+    vertices += np.asarray([xs[0],ys[0],zs[0]],dtype=np.float32)
+    uv=np.column_stack(((vertices[:,0]-xs[0])/(xs[-1]-xs[0]),
+                        (vertices[:,2]-zs[0])/(zs[-1]-zs[0]))).astype(np.float32)
+
+    def point_path_distance(point,path):
+        best=1e6
+        for pa,pb in zip(path[:-1],path[1:]):
+            a=np.asarray(pa[:3],dtype=float); b=np.asarray(pb[:3],dtype=float)
+            ab=b-a; denom=float(np.dot(ab,ab))
+            t=float(np.clip(np.dot(point-a,ab)/max(denom,1e-8),0.0,1.0))
+            distance=float(np.linalg.norm(point-(a+t*ab)))
+            best=min(best,distance)
+        return best
+
+    def connected_skin_weights(point):
+        base=blend_x_weights(float(point[0]),AXIAL)
+        best_score=0.0
+        best_local=None
+        y=float(point[1])
+        for kind,side,parent,upper,lower,paw,path,paw_center,paw_radii in limb_specs:
+            distance=point_path_distance(point,path)
+            score=0.97*math.exp(-((distance/0.32)**4))
+            if score<=best_score:
+                continue
+
+            def smoothstep(value):
+                value=float(np.clip(value,0.0,1.0))
+                return value*value*(3.0-2.0*value)
+
+            if y>=0.56:
+                attach=smoothstep((0.98-y)/0.42)
+                local=[(parent,1.0-attach),(upper,attach)]
+            elif y>=0.27:
+                bend=smoothstep((0.56-y)/0.22)
+                local=[(upper,1.0-bend),(lower,bend)]
+            else:
+                paw_blend=smoothstep((0.29-y)/0.14)
+                local=[(lower,1.0-paw_blend),(paw,paw_blend)]
+            best_score=score
+            best_local=local
+
+        if best_local is None:
+            return base
+        result=[(bone,weight*(1.0-best_score)) for bone,weight in base]
+        result.extend((bone,weight*best_score) for bone,weight in best_local)
+        return result
+
+    # Tan stockings and paws are material regions on the same continuous surface.
+    centroids=vertices[faces].mean(axis=1)
+    nearest=np.full(len(centroids),1e6,dtype=np.float32)
+    for spec in limb_specs:
+        distances=np.asarray([point_path_distance(p,spec[6]) for p in centroids],dtype=np.float32)
+        nearest=np.minimum(nearest,distances)
+    tan_mask=(centroids[:,1]<0.405)&(nearest<0.205)
+    black_faces=faces[~tan_mask]
+    tan_faces=faces[tan_mask]
+    if len(black_faces):
+        add_mesh("Smooth black coat",vertices,normals,uv,black_faces,connected_skin_weights)
+    if len(tan_faces):
+        add_mesh("Warm tan markings",vertices,normals,uv,tan_faces,connected_skin_weights)
+
+    print(f"Unified body/legs: 1 connected volume, {len(vertices):,} vertices, {len(faces):,} triangles; tan faces {len(tan_faces):,}")
+
+build_connected_body_and_legs()''', "connected torso and legs")
+
+replace_once(
+'''for kind,side in [("front",1),("front",-1),("hind",1),("hind",-1)]:''',
+'''for kind,side in []:''', "remove separate limb surfaces")
+
 path.write_text(source, encoding="utf-8")
 print("Patched", path, "with", len(source.splitlines()), "lines")
