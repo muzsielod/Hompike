@@ -66,7 +66,12 @@ public partial class MainWindow : Window
         var previewMenu = new Forms.ToolStripMenuItem("Preview animation");
         foreach (var state in Enum.GetValues<CharacterState>())
         {
-            var label = state == CharacterState.MouseReaction ? "Mouse reaction" : state.ToString();
+            var label = state switch
+            {
+                CharacterState.MouseReaction => "Mouse reaction",
+                CharacterState.Grooming => "Grooming / licking",
+                _ => state.ToString()
+            };
             var stateItem = new Forms.ToolStripMenuItem(label);
             stateItem.Click += (_, _) =>
             {

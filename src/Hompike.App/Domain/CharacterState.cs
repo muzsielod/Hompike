@@ -7,5 +7,6 @@ public enum CharacterState
     Sitting,
     Sleeping,
     Sniffing,
-    MouseReaction
+    MouseReaction,
+    Grooming
 }

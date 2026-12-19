@@ -65,6 +65,7 @@ public sealed class CharacterEngine : IDisposable
         var duration = state switch
         {
             CharacterState.Sleeping => 5.5,
+            CharacterState.Grooming => 4.0,
             CharacterState.MouseReaction => 2.4,
             _ => 4.0
         };
@@ -102,6 +103,8 @@ public sealed class CharacterEngine : IDisposable
             EnterState(CharacterState.Sniffing);
         else if (value < 0.77)
             EnterState(CharacterState.Sleeping);
+        else if (value < 0.84)
+            EnterState(CharacterState.Grooming);
         else
             EnterState(CharacterState.Standing);
     }
@@ -117,6 +120,7 @@ public sealed class CharacterEngine : IDisposable
             CharacterState.Sitting => Random.Shared.NextDouble() * 2.5 + 3.0,
             CharacterState.Sleeping => Random.Shared.NextDouble() * 6.0 + 7.0,
             CharacterState.Sniffing => Random.Shared.NextDouble() * 1.4 + 1.8,
+            CharacterState.Grooming => Random.Shared.NextDouble() * 1.8 + 2.6,
             CharacterState.MouseReaction => 1.8,
             _ => 3.0
         };
@@ -200,6 +204,17 @@ public sealed class CharacterEngine : IDisposable
                 frontLegLiftAngle = 48.0 + Math.Sin(t * 4.2) * 4.0;
                 nosePulse = 1.0 + Math.Sin(t * 7.5) * 0.035;
                 tailAngle = 3.0 + Math.Sin(t * 1.3) * 2.5;
+                break;
+
+            case CharacterState.Grooming:
+                // Brief, relaxed hindquarter grooming: tuck the head back and down,
+                // hold a forepaw close and give the tail a small balancing lift.
+                bodyBob = 0.12 + Math.Sin(t * 2.2) * 0.10;
+                headAngle = 205.0 + Math.Sin(t * 5.2) * 6.0;
+                earAngle = Math.Sin(t * 4.0) * 3.0;
+                tailAngle = 14.0 + Math.Sin(t * 4.0) * 4.0;
+                frontLegSwing = -7.0;
+                hindLegSwing = 3.0;
                 break;
 
             case CharacterState.MouseReaction:
