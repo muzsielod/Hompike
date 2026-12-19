@@ -89,9 +89,9 @@ for kind,side in [("front",1),("front",-1),("hind",1),("hind",-1)]:
         pawcenter=(-1.27,.115,side*.36); praw=(.17,.082,.105)
 
     loft(upper_path,"Smooth black coat",
-         lambda p,b=upper:static_weight(b),rings=24,per_span=7)
+         lambda p,b=upper:[(b,1.0)],rings=24,per_span=7)
     loft(lower_path,"Warm tan markings",
-         lambda p,b=lower:static_weight(b),rings=24,per_span=7)
+         lambda p,b=lower:[(b,1.0)],rings=24,per_span=7)
     # This joint is weighted to the lower segment and intentionally overlaps
     # the upper segment: rotation cannot pull the two visible pieces apart.
     ellipsoid(joint,joint_r,"Warm tan markings",lower,seg=24,rings=16)
