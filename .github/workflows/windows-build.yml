@@ -25,14 +25,6 @@ jobs:
       - name: Restore compressed model-generator source
         run: python -c "import gzip,pathlib; p=pathlib.Path('tools/model'); (p/'generate_hompike_glb.py').write_bytes(gzip.decompress((p/'generate_hompike_glb.py.gz').read_bytes()))"
 
-      - name: Upload decompressed generator for review
-        uses: actions/upload-artifact@v4
-        with:
-          name: Hompike-generator-review
-          path: tools/model/generate_hompike_glb.py
-          if-no-files-found: error
-          retention-days: 2
-
       - name: Apply model rig and behavior refinements
         run: python tools/model/patch_hompike_glb.py
 

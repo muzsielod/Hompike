@@ -8,5 +8,10 @@ public enum CharacterState
     Sleeping,
     Sniffing,
     MouseReaction,
-    Grooming
+    Grooming,
+    Tracking,
+    Digging,
+    Stretching,
+    ShakeOff,
+    EarScratch
 }

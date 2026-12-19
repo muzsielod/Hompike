@@ -70,6 +70,11 @@ public partial class MainWindow : Window
             {
                 CharacterState.MouseReaction => "Mouse reaction",
                 CharacterState.Grooming => "Grooming / licking",
+                CharacterState.Tracking => "Scent tracking",
+                CharacterState.Digging => "Digging",
+                CharacterState.Stretching => "Stretching",
+                CharacterState.ShakeOff => "Shake-off",
+                CharacterState.EarScratch => "Ear scratching",
                 _ => state.ToString()
             };
             var stateItem = new Forms.ToolStripMenuItem(label);

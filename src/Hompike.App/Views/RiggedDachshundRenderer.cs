@@ -32,7 +32,12 @@ internal sealed class RiggedDachshundRenderer : IDisposable
         "Sleeping",
         "Sniffing",
         "MouseReaction",
-        "Grooming"
+        "Grooming",
+        "Tracking",
+        "Digging",
+        "Stretching",
+        "ShakeOff",
+        "EarScratch"
     };
 
     private readonly Viewport3DX _viewport;
@@ -189,6 +194,11 @@ internal sealed class RiggedDachshundRenderer : IDisposable
             CharacterState.Sniffing => "Sniffing",
             CharacterState.MouseReaction => "MouseReaction",
             CharacterState.Grooming => "Grooming",
+            CharacterState.Tracking => "Tracking",
+            CharacterState.Digging => "Digging",
+            CharacterState.Stretching => "Stretching",
+            CharacterState.ShakeOff => "ShakeOff",
+            CharacterState.EarScratch => "EarScratch",
             _ => "Standing"
         };
 

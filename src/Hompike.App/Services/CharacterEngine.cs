@@ -62,13 +62,7 @@ public sealed class CharacterEngine : IDisposable
     public void PreviewState(CharacterState state)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        var duration = state switch
-        {
-            CharacterState.Sleeping => 5.5,
-            CharacterState.Grooming => 4.0,
-            CharacterState.MouseReaction => 2.4,
-            _ => 4.0
-        };
+        var duration = DurationFor(state);
         EnterState(state, duration);
         PublishFrame(0);
     }
@@ -94,36 +88,46 @@ public sealed class CharacterEngine : IDisposable
     private void ChooseNextState()
     {
         var value = Random.Shared.NextDouble();
+        var next = value switch
+        {
+            < 0.15 when _movementEnabled => CharacterState.Walking,
+            < 0.29 => CharacterState.Tracking,
+            < 0.42 => CharacterState.Sitting,
+            < 0.53 => CharacterState.Sniffing,
+            < 0.62 => CharacterState.Grooming,
+            < 0.70 => CharacterState.Digging,
+            < 0.77 => CharacterState.Stretching,
+            < 0.83 => CharacterState.EarScratch,
+            < 0.88 => CharacterState.ShakeOff,
+            < 0.94 => CharacterState.Sleeping,
+            _ => CharacterState.Standing
+        };
 
-        if (_movementEnabled && value < 0.22)
-            EnterState(CharacterState.Walking);
-        else if (value < 0.43)
-            EnterState(CharacterState.Sitting);
-        else if (value < 0.62)
-            EnterState(CharacterState.Sniffing);
-        else if (value < 0.77)
-            EnterState(CharacterState.Sleeping);
-        else if (value < 0.84)
-            EnterState(CharacterState.Grooming);
-        else
-            EnterState(CharacterState.Standing);
+        EnterState(next);
     }
+
+    private static double DurationFor(CharacterState state) => state switch
+    {
+        CharacterState.Standing => 6.4,
+        CharacterState.Walking => 5.4,
+        CharacterState.Sitting => 3.2,
+        CharacterState.Sleeping => 6.0,
+        CharacterState.Sniffing => 3.2,
+        CharacterState.MouseReaction => 2.4,
+        CharacterState.Grooming => 4.0,
+        CharacterState.Tracking => 4.8,
+        CharacterState.Digging => 2.4,
+        CharacterState.Stretching => 3.2,
+        CharacterState.ShakeOff => 1.8,
+        CharacterState.EarScratch => 3.0,
+        _ => 3.0
+    };
 
     private void EnterState(CharacterState state, double? duration = null)
     {
         State = state;
         _stateAge = 0;
-        _stateDuration = duration ?? state switch
-        {
-            CharacterState.Standing => Random.Shared.NextDouble() * 3.5 + 3.0,
-            CharacterState.Walking => Random.Shared.NextDouble() * 2.4 + 3.4,
-            CharacterState.Sitting => Random.Shared.NextDouble() * 2.5 + 3.0,
-            CharacterState.Sleeping => Random.Shared.NextDouble() * 6.0 + 7.0,
-            CharacterState.Sniffing => Random.Shared.NextDouble() * 1.4 + 1.8,
-            CharacterState.Grooming => Random.Shared.NextDouble() * 1.8 + 2.6,
-            CharacterState.MouseReaction => 1.8,
-            _ => 3.0
-        };
+        _stateDuration = duration ?? DurationFor(state);
     }
 
     private void PublishFrame(double delta)
