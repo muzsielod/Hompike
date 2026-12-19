@@ -190,7 +190,7 @@ replace_once(
     ]
     for upper,offset,amplitude,lower,paw in pairs:
         stride=math.sin(ph+offset)
-        recovery=max(0.0,math.cos(ph+offset))
+        recovery=max(0.0,math.sin(ph+offset))
         a[upper]=amplitude*stride
         # A modest elbow/stifle bend during the forward recovery phase.
         a[lower]=13.0*recovery
