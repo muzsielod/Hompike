@@ -49,6 +49,7 @@ internal sealed class RiggedDachshundRenderer : IDisposable
     private HelixToolkitScene? _scene;
     private IAnimationUpdater? _activeClip;
     private string? _activeClipName;
+    private long _activeStateSequence = -1;
     private long _clipStartedAt;
     private float _facing = 1f;
     private bool _loaded;
@@ -202,7 +203,8 @@ internal sealed class RiggedDachshundRenderer : IDisposable
             _ => "Standing"
         };
 
-        if (string.Equals(requestedClip, _activeClipName, StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(requestedClip, _activeClipName, StringComparison.OrdinalIgnoreCase) &&
+            frame.StateSequence == _activeStateSequence)
             return;
 
         if (!_clips.TryGetValue(requestedClip, out var nextClip))
@@ -214,6 +216,7 @@ internal sealed class RiggedDachshundRenderer : IDisposable
         Debug.WriteLine($"Hompike animation switched to: {requestedClip}");
         _activeClip = nextClip;
         _activeClipName = requestedClip;
+        _activeStateSequence = frame.StateSequence;
         _activeClip.RepeatMode = AnimationRepeatMode.Loop;
         _activeClip.Reset();
         _clipStartedAt = Stopwatch.GetTimestamp();

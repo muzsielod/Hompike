@@ -20,4 +20,5 @@ public readonly record struct CharacterFrame(
     double HorizontalDelta,
     double FacingDirection,
     bool EyesClosed,
-    bool ShowSleepZ);
+    bool ShowSleepZ,
+    long StateSequence);

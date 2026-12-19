@@ -13,6 +13,7 @@ public sealed class CharacterEngine : IDisposable
 {
     private readonly DispatcherTimer _timer;
     private long _lastTimestamp;
+    private long _stateSequence;
     private double _stateAge;
     private double _stateDuration = 3.2;
     private double _lookDirection;
@@ -126,6 +127,7 @@ public sealed class CharacterEngine : IDisposable
     private void EnterState(CharacterState state, double? duration = null)
     {
         State = state;
+        _stateSequence++;
         _stateAge = 0;
         _stateDuration = duration ?? DurationFor(state);
     }
@@ -332,7 +334,8 @@ public sealed class CharacterEngine : IDisposable
             horizontalDelta,
             _direction,
             eyesClosed,
-            showSleepZ));
+            showSleepZ,
+            _stateSequence));
     }
 
     public void Dispose()
