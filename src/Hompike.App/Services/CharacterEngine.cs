@@ -99,8 +99,10 @@ public sealed class CharacterEngine : IDisposable
             < 0.70 => CharacterState.Digging,
             < 0.77 => CharacterState.Stretching,
             < 0.83 => CharacterState.EarScratch,
-            < 0.88 => CharacterState.ShakeOff,
-            < 0.94 => CharacterState.Sleeping,
+            < 0.855 => CharacterState.Pee,
+            < 0.88 => CharacterState.Poop,
+            < 0.93 => CharacterState.ShakeOff,
+            < 0.97 => CharacterState.Sleeping,
             _ => CharacterState.Standing
         };
 
@@ -121,6 +123,8 @@ public sealed class CharacterEngine : IDisposable
         CharacterState.Stretching => 3.2,
         CharacterState.ShakeOff => 1.8,
         CharacterState.EarScratch => 3.0,
+        CharacterState.Pee => 4.8,
+        CharacterState.Poop => 5.2,
         _ => 3.0
     };
 
@@ -281,6 +285,27 @@ public sealed class CharacterEngine : IDisposable
                 hindLegSwing = -34.0 + Math.Max(0.0, Math.Sin(t * 9.0)) * 64.0;
                 break;
 
+            case CharacterState.Pee:
+                // A brief, balanced hind-leg lift. Ground effect is drawn separately.
+                bodyBob = 0.04;
+                headAngle = -5.0 + Math.Sin(t * 2.0) * 1.5;
+                earAngle = 1.5;
+                tailAngle = 17.0 + Math.Sin(t * 3.0) * 2.0;
+                hindLegSwing = -34.0;
+                break;
+
+            case CharacterState.Poop:
+                // Compact squat with the back gently rounded and the tail raised.
+                bodyBob = 0.025 + Math.Sin(t * 2.4) * 0.025;
+                bodyTilt = -3.0;
+                bodyOffset = -0.075;
+                headAngle = -18.0 + Math.Sin(t * 2.0) * 1.5;
+                earAngle = 2.0;
+                tailAngle = 18.0 + Math.Sin(t * 2.5) * 2.0;
+                frontLegSwing = -5.0;
+                hindLegSwing = 24.0;
+                break;
+
             case CharacterState.MouseReaction:
                 // A curious head turn and a brief, irregular tail wag.
                 bodyBob = 0.22 + Math.Abs(Math.Sin(t * 4.0)) * 0.55;
@@ -335,7 +360,8 @@ public sealed class CharacterEngine : IDisposable
             _direction,
             eyesClosed,
             showSleepZ,
-            _stateSequence));
+            _stateSequence,
+            Math.Clamp(_stateAge / Math.Max(0.001, _stateDuration), 0.0, 1.0)));
     }
 
     public void Dispose()
