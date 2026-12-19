@@ -281,7 +281,10 @@ public sealed class DachshundVisual : Viewport3D
     {
         var group = new Model3DGroup();
 
-        AddEllipsoid(group, new Point3D(x, 0.405, z), 0.135, 0.245, 0.120, _coat);
+        // This broad upper cuff overlaps well into the torso. It stays part of
+        // the leg group so fallback rotations do not expose a narrow shoulder seam.
+        AddEllipsoid(group, new Point3D(x, 0.705, z), 0.205, 0.315, 0.165, _coat);
+        AddEllipsoid(group, new Point3D(x, 0.425, z), 0.145, 0.255, 0.125, _coat);
         AddEllipsoid(group, new Point3D(x + 0.035, 0.205, z), 0.108, 0.158, 0.105, _tan);
         AddEllipsoid(group, new Point3D(x + 0.135, 0.085, z + 0.012), 0.185, 0.078, 0.132, _tanLight);
 

@@ -211,14 +211,72 @@ public sealed class CharacterEngine : IDisposable
                 break;
 
             case CharacterState.Grooming:
-                // Brief, relaxed hindquarter grooming: tuck the head back and down,
-                // hold a forepaw close and give the tail a small balancing lift.
-                bodyBob = 0.12 + Math.Sin(t * 2.2) * 0.10;
-                headAngle = 205.0 + Math.Sin(t * 5.2) * 6.0;
-                earAngle = Math.Sin(t * 4.0) * 3.0;
-                tailAngle = 14.0 + Math.Sin(t * 4.0) * 4.0;
-                frontLegSwing = -7.0;
-                hindLegSwing = 3.0;
+                // Lower the chest, round the back and reach the muzzle toward the rear flank.
+                // Keep the head upright; the rigged clip adds the side-turn and tongue flick.
+                bodyBob = 0.08 + Math.Sin(t * 2.2) * 0.06;
+                bodyTilt = 5.0 + Math.Sin(t * 1.7) * 1.5;
+                bodyOffset = -0.035;
+                headAngle = -34.0 + Math.Sin(t * 5.2) * 3.0;
+                earAngle = Math.Sin(t * 4.0) * 4.0;
+                tailAngle = 12.0 + Math.Sin(t * 4.0) * 5.0;
+                frontLegSwing = -5.0;
+                hindLegSwing = 5.0;
+                break;
+
+            case CharacterState.Tracking:
+                // Close-to-ground scent work with slow side-to-side nose sweeps.
+                bodyBob = 0.06 + Math.Sin(t * 2.0) * 0.04;
+                headAngle = -24.0 + Math.Sin(t * 1.55) * 8.0;
+                earAngle = Math.Sin(t * 1.8) * 2.0;
+                tailAngle = 2.0 + Math.Sin(t * 1.4) * 4.0;
+                frontLegSwing = Math.Sin(t * 2.8) * 4.0;
+                hindLegSwing = -Math.Sin(t * 2.8 + 0.7) * 3.0;
+                nosePulse = 1.0 + Math.Sin(t * 8.0) * 0.04;
+                break;
+
+            case CharacterState.Digging:
+                // Braced hindquarters and alternating fast forepaw strokes.
+                bodyBob = 0.14 + Math.Abs(Math.Sin(t * 10.0)) * 0.10;
+                bodyTilt = -4.0;
+                headAngle = -22.0 + Math.Sin(t * 5.0) * 2.5;
+                earAngle = Math.Sin(t * 5.0) * 2.5;
+                tailAngle = 9.0 + Math.Sin(t * 5.0) * 13.0;
+                frontLegSwing = Math.Sin(t * 10.0) * 23.0;
+                hindLegSwing = Math.Sin(t * 10.0 + 1.0) * 3.0;
+                break;
+
+            case CharacterState.Stretching:
+                // Low play-bow: chest and front end lowered, rear end extended.
+                bodyBob = 0.04;
+                bodyTilt = -13.0;
+                bodyOffset = -0.03;
+                headAngle = -15.0;
+                earAngle = 2.0;
+                tailAngle = 10.0;
+                frontLegSwing = 18.0;
+                hindLegSwing = -9.0;
+                break;
+
+            case CharacterState.ShakeOff:
+                // Rapid shake travels from the shoulders through the head and ears.
+                var shake = Math.Sin(t * 24.0);
+                bodyBob = 0.18 + shake * 0.12;
+                bodyTilt = shake * 3.5;
+                headAngle = Math.Sin(t * 24.0 + 0.55) * 15.0;
+                earAngle = Math.Sin(t * 24.0 + 0.7) * 22.0;
+                tailAngle = Math.Sin(t * 12.0) * 20.0;
+                frontLegSwing = Math.Sin(t * 24.0) * 3.0;
+                hindLegSwing = Math.Sin(t * 24.0 + 0.4) * 3.0;
+                break;
+
+            case CharacterState.EarScratch:
+                // Balance on three legs and cycle the near hind paw toward the ear.
+                bodyBob = 0.09 + Math.Sin(t * 2.0) * 0.04;
+                headAngle = 8.0 + Math.Sin(t * 2.0) * 2.0;
+                earAngle = 5.0;
+                tailAngle = 5.0 + Math.Sin(t * 3.0) * 3.0;
+                frontLegSwing = -2.0;
+                hindLegSwing = -34.0 + Math.Max(0.0, Math.Sin(t * 9.0)) * 64.0;
                 break;
 
             case CharacterState.MouseReaction:
@@ -230,6 +288,32 @@ public sealed class CharacterEngine : IDisposable
                 frontLegSwing = Math.Sin(t * 4.0) * 3.0;
                 hindLegSwing = Math.Sin(t * 4.0 + 0.5) * 2.0;
                 break;
+        }
+
+        // Ease all non-locomotion actions through a neutral pose. The GLB clips
+        // use the same envelope; this also keeps the procedural fallback smooth.
+        if (State != CharacterState.Walking && State != CharacterState.Standing)
+        {
+            static double SmoothStep(double value)
+            {
+                value = Math.Clamp(value, 0.0, 1.0);
+                return value * value * (3.0 - 2.0 * value);
+            }
+
+            const double transitionSeconds = 0.28;
+            var envelope = Math.Min(
+                SmoothStep(t / transitionSeconds),
+                SmoothStep((_stateDuration - t) / transitionSeconds));
+            bodyBob *= envelope;
+            headAngle *= envelope;
+            earAngle *= envelope;
+            tailAngle = 2.0 + (tailAngle - 2.0) * envelope;
+            frontLegSwing *= envelope;
+            hindLegSwing *= envelope;
+            bodyTilt *= envelope;
+            bodyOffset *= envelope;
+            frontLegLiftAngle *= envelope;
+            nosePulse = 1.0 + (nosePulse - 1.0) * envelope;
         }
 
         FrameUpdated?.Invoke(new CharacterFrame(

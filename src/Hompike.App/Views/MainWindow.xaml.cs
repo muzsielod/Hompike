@@ -122,10 +122,12 @@ public partial class MainWindow : Window
         if (_renderer.TryLoadModel(out var modelError))
         {
             FallbackDog.Visibility = Visibility.Collapsed;
+            _trayIcon.Text = "Hompike - rigged 3D model";
             Debug.WriteLine("Hompike rigged model loaded successfully.");
         }
         else
         {
+            _trayIcon.Text = "Hompike - fallback model";
             Debug.WriteLine($"Hompike rigged model unavailable; using fallback renderer: {modelError}");
         }
 
