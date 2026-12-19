@@ -38,6 +38,7 @@ public sealed class DachshundVisual : Viewport3D
     private readonly Material _fleck = CreateMaterial(Color.FromArgb(105, 226, 218, 204), 0.04);
 
     private readonly record struct LoftSection(double X, double CenterY, double RadiusY, double RadiusZ);
+    private readonly record struct TailSection(Point3D Center, double Radius);
 
     public DachshundVisual()
     {
@@ -75,7 +76,14 @@ public sealed class DachshundVisual : Viewport3D
             new Vector3D(frame.FacingDirection, 1, 1), new Point3D(0, 0.95, 0)));
         rootTransform.Children.Add(new ScaleTransform3D(
             new Vector3D(1, frame.BodySquash, 1), new Point3D(0, 0.95, 0)));
-        rootTransform.Children.Add(new TranslateTransform3D(0, frame.BodyBob * 0.012, 0));
+        if (Math.Abs(frame.BodyTilt) > 0.001)
+        {
+            rootTransform.Children.Add(new RotateTransform3D(
+                new AxisAngleRotation3D(new Vector3D(0, 0, 1), frame.BodyTilt),
+                new Point3D(-0.35, 0.88, 0)));
+        }
+        rootTransform.Children.Add(new TranslateTransform3D(
+            0, frame.BodyOffset + frame.BodyBob * 0.012, 0));
         _dog.Transform = rootTransform;
 
         _head.Transform = new RotateTransform3D(
@@ -107,14 +115,49 @@ public sealed class DachshundVisual : Viewport3D
             if (leg.FarSide)
                 swing *= -0.82;
 
-            if (frame.State == CharacterState.Sitting && !leg.Front)
-                swing += leg.FarSide ? -25.0 : 25.0;
-            else if (frame.State == CharacterState.Sleeping)
-                swing += leg.FarSide ? -12.0 : 12.0;
+            if (frame.State == CharacterState.Sitting)
+            {
+                if (leg.Front)
+                {
+                    swing -= frame.BodyTilt;
+                    if (!leg.FarSide)
+                        swing += frame.FrontLegLiftAngle;
+                }
+                else
+                {
+                    // Fold the thighs forward so the haunches, not the hocks,
+                    // visually support the dog's weight in the seated pose.
+                    swing += leg.FarSide ? 66.0 : 60.0;
+                }
+            }
+            else
+            {
+                if (leg.Front && !leg.FarSide)
+                    swing += frame.FrontLegLiftAngle;
 
-            leg.Group.Transform = new RotateTransform3D(
+                if (frame.State == CharacterState.Sleeping)
+                    swing += leg.FarSide ? -12.0 : 12.0;
+            }
+
+            var legTransforms = new Transform3DGroup();
+            legTransforms.Children.Add(new RotateTransform3D(
                 new AxisAngleRotation3D(new Vector3D(0, 0, 1), swing),
-                leg.Pivot);
+                leg.Pivot));
+
+            // Keep each leg's shoulder/hip anchor at its world height while
+            // the body rotates into the seated posture.
+            if (Math.Abs(frame.BodyTilt) > 0.001)
+            {
+                var angle = frame.BodyTilt * Math.PI / 180.0;
+                const double bodyPivotX = -0.35;
+                const double bodyPivotY = 0.88;
+                var pivotRise =
+                    Math.Sin(angle) * (leg.Pivot.X - bodyPivotX) +
+                    (Math.Cos(angle) - 1.0) * (leg.Pivot.Y - bodyPivotY);
+                legTransforms.Children.Add(new TranslateTransform3D(0, -pivotRise, 0));
+            }
+
+            leg.Group.Transform = legTransforms;
         }
     }
 
@@ -143,18 +186,29 @@ public sealed class DachshundVisual : Viewport3D
 
     private void BuildTail()
     {
-        // A single curved, tapered mesh gives the tail a continuous silhouette.
-        AddXLoft(_tail,
-        [
-            new(-3.13, 1.205, 0.018, 0.020),
-            new(-3.02, 1.195, 0.035, 0.037),
-            new(-2.82, 1.165, 0.052, 0.055),
-            new(-2.58, 1.125, 0.073, 0.075),
-            new(-2.33, 1.090, 0.095, 0.095),
-            new(-2.08, 1.055, 0.115, 0.115),
-            new(-1.83, 1.035, 0.125, 0.125),
-            new(-1.67, 1.035, 0.105, 0.105)
-        ], _coat);
+        // A continuous swept tube curls upward and then gently back toward
+        // its own base, rather than forming a straight tapered extension.
+        var sections = new[]
+        {
+            new TailSection(new Point3D(-1.67, 1.045, 0), 0.128),
+            new TailSection(new Point3D(-1.91, 1.055, 0), 0.122),
+            new TailSection(new Point3D(-2.13, 1.175, 0), 0.108),
+            new TailSection(new Point3D(-2.30, 1.385, 0), 0.094),
+            new TailSection(new Point3D(-2.405, 1.620, 0), 0.079),
+            new TailSection(new Point3D(-2.425, 1.825, 0), 0.065),
+            new TailSection(new Point3D(-2.315, 1.980, 0), 0.052),
+            new TailSection(new Point3D(-2.145, 2.005, 0), 0.040),
+            new TailSection(new Point3D(-2.025, 1.900, 0), 0.029),
+            new TailSection(new Point3D(-2.055, 1.765, 0), 0.017)
+        };
+
+        var geometry = new GeometryModel3D
+        {
+            Geometry = CreateCurvedTube(sections),
+            Material = _coat,
+            BackMaterial = _coat
+        };
+        _tail.Children.Add(geometry);
         _dog.Children.Add(_tail);
     }
 
@@ -241,6 +295,82 @@ public sealed class DachshundVisual : Viewport3D
         var pivot = new Point3D(x, 0.64, z);
         _legs.Add((group, pivot, front, farSide));
         _dog.Children.Add(group);
+    }
+
+    private static MeshGeometry3D CreateCurvedTube(TailSection[] controlPoints)
+    {
+        const int subdivisionsPerSpan = 6;
+        const int ringSegments = 20;
+        var samples = new List<TailSection>();
+
+        for (var i = 0; i < controlPoints.Length - 1; i++)
+        {
+            var p0 = controlPoints[Math.Max(0, i - 1)];
+            var p1 = controlPoints[i];
+            var p2 = controlPoints[i + 1];
+            var p3 = controlPoints[Math.Min(controlPoints.Length - 1, i + 2)];
+
+            for (var step = 0; step < subdivisionsPerSpan; step++)
+            {
+                var t = (double)step / subdivisionsPerSpan;
+                samples.Add(new TailSection(
+                    new Point3D(
+                        CatmullRom(p0.Center.X, p1.Center.X, p2.Center.X, p3.Center.X, t),
+                        CatmullRom(p0.Center.Y, p1.Center.Y, p2.Center.Y, p3.Center.Y, t),
+                        CatmullRom(p0.Center.Z, p1.Center.Z, p2.Center.Z, p3.Center.Z, t)),
+                    Math.Max(0.008, CatmullRom(p0.Radius, p1.Radius, p2.Radius, p3.Radius, t))));
+            }
+        }
+        samples.Add(controlPoints[^1]);
+
+        var mesh = new MeshGeometry3D();
+        for (var i = 0; i < samples.Count; i++)
+        {
+            var current = samples[i].Center;
+            var previous = samples[Math.Max(0, i - 1)].Center;
+            var next = samples[Math.Min(samples.Count - 1, i + 1)].Center;
+            var tangent = new Vector3D(next.X - previous.X, next.Y - previous.Y, 0);
+            if (tangent.LengthSquared < 0.000001)
+                tangent = new Vector3D(-1, 0, 0);
+            tangent.Normalize();
+
+            var normalInPlane = new Vector3D(-tangent.Y, tangent.X, 0);
+            var radius = samples[i].Radius;
+            for (var j = 0; j <= ringSegments; j++)
+            {
+                var angle = 2.0 * Math.PI * j / ringSegments;
+                var inPlane = Math.Cos(angle);
+                var depth = Math.Sin(angle);
+                var normal = normalInPlane * inPlane + new Vector3D(0, 0, depth);
+                normal.Normalize();
+
+                mesh.Positions.Add(new Point3D(
+                    current.X + normalInPlane.X * radius * inPlane,
+                    current.Y + normalInPlane.Y * radius * inPlane,
+                    current.Z + radius * depth));
+                mesh.Normals.Add(normal);
+            }
+        }
+
+        for (var i = 0; i < samples.Count - 1; i++)
+        {
+            for (var j = 0; j < ringSegments; j++)
+            {
+                var a = i * (ringSegments + 1) + j;
+                var b = a + ringSegments + 1;
+                var c = b + 1;
+                var d = a + 1;
+                mesh.TriangleIndices.Add(a);
+                mesh.TriangleIndices.Add(c);
+                mesh.TriangleIndices.Add(b);
+                mesh.TriangleIndices.Add(a);
+                mesh.TriangleIndices.Add(d);
+                mesh.TriangleIndices.Add(c);
+            }
+        }
+
+        mesh.Freeze();
+        return mesh;
     }
 
     private static void AddXLoft(Model3DGroup parent, LoftSection[] sections, Material material)

@@ -132,6 +132,9 @@ public sealed class CharacterEngine : IDisposable
         var frontLegSwing = 0.0;
         var hindLegSwing = 0.0;
         var bodySquash = 1.0;
+        var bodyTilt = 0.0;
+        var bodyOffset = 0.0;
+        var frontLegLiftAngle = 0.0;
         var nosePulse = 1.0;
         var horizontalDelta = 0.0;
         var eyesClosed = false;
@@ -163,12 +166,16 @@ public sealed class CharacterEngine : IDisposable
                 break;
 
             case CharacterState.Sitting:
-                bodyBob = 0.25 + Math.Sin(t * 1.8) * 0.18;
-                bodySquash = 0.95;
-                headAngle = -3.0 + _lookDirection * 3.0;
-                earAngle = Math.Sin(t * 1.4) * 1.0;
-                tailAngle = 2.0 + Math.Sin(t * 2.2) * 3.0;
-                hindLegSwing = 5.0;
+                // The spine rotates up slightly from the pelvis, lowering the
+                // rump while the hind legs fold forward under the body.
+                bodyBob = 0.12 + Math.Sin(t * 1.6) * 0.10;
+                bodySquash = 0.97;
+                bodyTilt = 12.0;
+                bodyOffset = -0.045;
+                headAngle = -2.0 + _lookDirection * 3.0;
+                earAngle = Math.Sin(t * 1.4) * 1.2;
+                tailAngle = 4.0 + Math.Sin(t * 2.0) * 3.0;
+                hindLegSwing = 3.0;
                 break;
 
             case CharacterState.Sleeping:
@@ -185,12 +192,14 @@ public sealed class CharacterEngine : IDisposable
                 break;
 
             case CharacterState.Sniffing:
-                // The nose dips toward the floor; pulses are deliberately subtle.
-                bodyBob = 0.18 + Math.Sin(t * 4.2) * 0.22;
-                headAngle = -5.0 + Math.Sin(t * 4.8) * 2.0 + _lookDirection * 2.0;
-                earAngle = Math.Sin(t * 4.0 + 0.8) * 2.0;
+                // Curious upward scenting: nose high, with one forepaw lifted
+                // briefly as the dog balances and samples the air.
+                bodyBob = 0.16 + Math.Sin(t * 3.8) * 0.15;
+                headAngle = 28.0 + Math.Sin(t * 4.8) * 2.5 + _lookDirection * 1.5;
+                earAngle = Math.Sin(t * 4.0 + 0.8) * 2.8;
+                frontLegLiftAngle = 48.0 + Math.Sin(t * 4.2) * 4.0;
                 nosePulse = 1.0 + Math.Sin(t * 7.5) * 0.035;
-                tailAngle = 2.0 + Math.Sin(t * 1.3) * 2.0;
+                tailAngle = 3.0 + Math.Sin(t * 1.3) * 2.5;
                 break;
 
             case CharacterState.MouseReaction:
@@ -213,6 +222,9 @@ public sealed class CharacterEngine : IDisposable
             frontLegSwing,
             hindLegSwing,
             bodySquash,
+            bodyTilt,
+            bodyOffset,
+            frontLegLiftAngle,
             nosePulse,
             horizontalDelta,
             _direction,

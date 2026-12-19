@@ -7,7 +7,7 @@
 - `DachshundVisual` is a WPF `Viewport3D` with procedural mesh geometry, materials and directional lighting.
 - `MainWindow` owns desktop placement, input, and system-tray integration.
 
-The body, muzzle and tail use smoothly interpolated loft meshes instead of a stack of visible ellipsoids. The torso has a long, low profile with a gradual shoulder transition. The muzzle narrows continuously toward a rounded nose tip. The tail is a single tapered curve. Eyes, tan eyebrows, ears, legs and paws remain separate elements for animation.
+The body, muzzle and tail use smoothly interpolated loft meshes instead of a stack of visible ellipsoids. The torso has a long, low profile with a gradual shoulder transition. The muzzle narrows continuously toward a rounded nose tip. The tail is a single swept tube with a stronger upward hook and a tapered tip. Eyes, tan eyebrows, ears, legs and paws remain separate elements for animation.
 
 The camera uses a wider field of view and a more distant viewpoint so the complete nose, tail and paws remain inside the small desktop viewport. This is a stylized procedural 3D model, not a photorealistic scanned or sculpted asset.
 
@@ -21,9 +21,9 @@ The transparent window and viewport are now `300 x 175` device-independent units
 |---|---|
 | Standing | Subtle breathing, blinking, relaxed tail movement |
 | Walking | Diagonal footfall pairs, gentle body bob, head counter-motion and tail follow-through |
-| Sitting | Compressed posture and tucked hind legs |
+| Sitting | Spine lifts from the pelvis, rump lowers, hind legs fold under the body |
 | Sleeping | Slow breathing, closed eyes and gently tucked legs |
-| Sniffing | Head lowers toward the floor with a subtle nose pulse |
+| Sniffing | Nose lifts into the air, one forepaw rises, and the nose pulses subtly |
 | Mouse reaction | Curious head movement, ear response and an irregular tail wag |
 
 The autonomous scheduler chooses weighted idle behaviors. Walking is excluded when wandering is paused. Mouse entry and clicks temporarily override the current state. The tray menu's **Preview animation** submenu exposes every current state directly.
