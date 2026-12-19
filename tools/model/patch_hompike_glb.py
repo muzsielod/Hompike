@@ -202,7 +202,7 @@ replace_once(
     a['tail_1']=2.5*(math.sin(slow+0.3)-math.sin(0.3))
     a['tail_2']=5.5*(math.sin(slow+0.5)-math.sin(0.5))
     a['tail_3']=7.0*(math.sin(slow+0.7)-math.sin(0.7))
-    return a,0.0''''',
+    return a,0.0''',
 "natural walking gait")
 
 replace_once(
@@ -354,7 +354,7 @@ def pose_ear_scratch(t):
     a['tail_1']=3.0; a['tail_2']=5.0; a['tail_3']=7.0
     return a,0.0
 
-CLIPS={"Standing":(6.4,pose_idle),"Walking":(5.4,pose_walk),"Sitting":(3.2,pose_sit),"Sleeping":(6.0,pose_sleep),"Sniffing":(3.2,pose_sniff),"MouseReaction":(2.4,pose_reaction),"Grooming":(4.0,pose_groom),"Tracking":(4.8,pose_track),"Digging":(2.4,pose_dig),"Stretching":(3.2,pose_stretch),"ShakeOff":(1.8,pose_shake),"EarScratch":(3.0,pose_ear_scratch)}
+CLIPS={"Standing":(6.4,pose_idle),"Walking":(5.4,pose_walk),"Sitting":(3.2,pose_sit),"Sleeping":(6.0,pose_sleep),"Sniffing":(3.2,pose_sniff),"MouseReaction":(2.4,pose_reaction),"Grooming":(4.0,pose_groom),"Tracking":(4.8,pose_track),"Digging":(2.4,pose_dig),"Stretching":(3.2,pose_stretch),"ShakeOff":(1.8,pose_shake),"EarScratch":(3.0,pose_ear_scratch)}''',
 "grooming animation")
 
 replace_once(
