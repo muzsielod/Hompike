@@ -7,6 +7,12 @@
 *.userosscache
 *.sln.docstates
 
+# Generated 3D model and textures
+tools/model/generate_hompike_glb.py
+tools/model/hompike.glb
+tools/model/textures/
+src/Hompike.App/Assets/hompike.glb.gz
+
 # IDE
 .vs/
 .idea/

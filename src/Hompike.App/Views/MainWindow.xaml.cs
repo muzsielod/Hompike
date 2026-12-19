@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Input;
 using MouseEventArgs = System.Windows.Input.MouseEventArgs;
@@ -17,6 +18,7 @@ namespace Hompike.App.Views;
 public partial class MainWindow : Window
 {
     private readonly CharacterEngine _engine = new();
+    private readonly RiggedDachshundRenderer _renderer;
     private readonly AppSettings _settings;
     private readonly Forms.NotifyIcon _trayIcon;
     private readonly Forms.ToolStripMenuItem _pauseItem;
@@ -28,6 +30,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        _renderer = new RiggedDachshundRenderer(RiggedViewport);
 
         _settings = SettingsStore.Load();
         _engine.SetMovementEnabled(_settings.MovementEnabled);
@@ -98,6 +101,16 @@ public partial class MainWindow : Window
         Left = Math.Max(workArea.Left, workArea.Right - Width - 12);
         Top = Math.Max(workArea.Top, workArea.Bottom - Height - 4);
 
+        if (_renderer.TryLoadModel(out var modelError))
+        {
+            FallbackDog.Visibility = Visibility.Collapsed;
+            Debug.WriteLine("Hompike rigged model loaded successfully.");
+        }
+        else
+        {
+            Debug.WriteLine($"Hompike rigged model unavailable; using fallback renderer: {modelError}");
+        }
+
         _engine.Start();
 
         if (Environment.GetCommandLineArgs().Contains("--background", StringComparer.OrdinalIgnoreCase))
@@ -106,7 +119,8 @@ public partial class MainWindow : Window
 
     private void OnFrameUpdated(CharacterFrame frame)
     {
-        Dog.SetFrame(frame);
+        FallbackDog.SetFrame(frame);
+        _renderer.SetFrame(frame);
 
         if (Math.Abs(frame.HorizontalDelta) < 0.01 || !IsVisible)
             return;
@@ -140,8 +154,8 @@ public partial class MainWindow : Window
         if (!_mouseIsInside)
             return;
 
-        var point = e.GetPosition(Dog);
-        var normalized = (point.X / Math.Max(1, Dog.ActualWidth) - 0.5) * 2.0;
+        var point = e.GetPosition(DogSurface);
+        var normalized = (point.X / Math.Max(1, DogSurface.ActualWidth) - 0.5) * 2.0;
         _engine.TrackPointer(normalized);
     }
 
@@ -198,6 +212,7 @@ public partial class MainWindow : Window
         _allowExit = true;
         _showAgainTimer.Stop();
         _engine.Dispose();
+        _renderer.Dispose();
         _trayIcon.Visible = false;
         _trayIcon.Dispose();
         Close();
@@ -216,6 +231,7 @@ public partial class MainWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         _engine.Dispose();
+        _renderer.Dispose();
         _trayIcon.Visible = false;
         _trayIcon.Dispose();
         base.OnClosed(e);

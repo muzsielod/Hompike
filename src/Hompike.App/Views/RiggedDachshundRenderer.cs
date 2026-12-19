@@ -1,0 +1,242 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.IO.Compression;
+using System.Reflection;
+using System.Windows.Media;
+using HelixToolkit.SharpDX;
+using HelixToolkit.SharpDX.Animations;
+using HelixToolkit.SharpDX.Assimp;
+using HelixToolkit.SharpDX.Model;
+using HelixToolkit.SharpDX.Model.Scene;
+using HelixToolkit.Wpf.SharpDX;
+using Hompike.App.Domain;
+using SharpDX;
+
+namespace Hompike.App.Views;
+
+/// <summary>
+/// Loads Hompike's embedded, skinned glTF model and advances its named animation clips
+/// in step with WPF rendering. The legacy WPF mesh remains available as a safe fallback.
+/// </summary>
+internal sealed class RiggedDachshundRenderer : IDisposable
+{
+    private const string ModelResourceName = "Hompike.App.Assets.hompike.glb.gz";
+
+    private static readonly string[] RequiredClips =
+    {
+        "Standing",
+        "Walking",
+        "Sitting",
+        "Sleeping",
+        "Sniffing",
+        "MouseReaction"
+    };
+
+    private readonly Viewport3DX _viewport;
+    private readonly DefaultEffectsManager _effectsManager;
+    private readonly SceneNodeGroupModel3D _modelGroup = new();
+    private readonly Dictionary<string, IAnimationUpdater> _clips =
+        new(StringComparer.OrdinalIgnoreCase);
+
+    private HelixToolkitScene? _scene;
+    private IAnimationUpdater? _activeClip;
+    private string? _activeClipName;
+    private long _clipStartedAt;
+    private float _facing = 1f;
+    private bool _loaded;
+    private bool _disposed;
+
+    public RiggedDachshundRenderer(Viewport3DX viewport)
+    {
+        _viewport = viewport ?? throw new ArgumentNullException(nameof(viewport));
+
+        _effectsManager = new DefaultEffectsManager();
+        _viewport.EffectsManager = _effectsManager;
+        _viewport.EnableSwapChainRendering = false;
+        _viewport.Items.Add(_modelGroup);
+
+        CompositionTarget.Rendering += OnRendering;
+    }
+
+    public bool TryLoadModel(out string? error)
+    {
+        error = null;
+        if (_disposed)
+        {
+            error = "The renderer has already been disposed.";
+            return false;
+        }
+
+        if (_loaded)
+            return true;
+
+        SceneNode? attachedRoot = null;
+
+        try
+        {
+            using var compressedStream =
+                Assembly.GetExecutingAssembly().GetManifestResourceStream(ModelResourceName);
+
+            if (compressedStream is null)
+                throw new FileNotFoundException(
+                    $"Embedded model resource '{ModelResourceName}' was not found. Run the model generator before building.");
+
+            using var gzip = new GZipStream(compressedStream, CompressionMode.Decompress);
+            using var modelStream = new MemoryStream();
+            gzip.CopyTo(modelStream);
+            modelStream.Position = 0;
+
+            using var importer = new Importer();
+            importer.Configuration.ImportAnimations = true;
+            importer.Configuration.ImportMaterialType = MaterialType.PBR;
+            importer.Configuration.EnableParallelProcessing = true;
+            importer.Configuration.BuildOctree = false;
+
+            var importStatus = importer.Load(
+                modelStream,
+                "hompike.glb",
+                ".glb",
+                out var importedScene);
+
+            if (importedScene is null || !importStatus.HasFlag(ErrorCode.Succeed))
+                throw new InvalidDataException($"The Hompike GLB could not be imported (status: {importStatus}).");
+
+            attachedRoot = importedScene.Root;
+            attachedRoot.Attach(_effectsManager);
+            attachedRoot.UpdateAllTransformMatrix();
+
+            foreach (var node in importer.SceneNodes)
+            {
+                if (node is MaterialGeometryNode geometryNode &&
+                    geometryNode.Material is PBRMaterialCore pbrMaterial)
+                {
+                    pbrMaterial.RenderEnvironmentMap = false;
+                }
+            }
+
+            var importedClips = importedScene.Animations?.CreateAnimationUpdaters();
+            if (importedClips is null || importedClips.Count == 0)
+                throw new InvalidDataException("The imported model contains no usable skeletal animation clips.");
+
+            _clips.Clear();
+            foreach (var pair in importedClips)
+                _clips[pair.Key] = pair.Value;
+
+            var missing = Array.FindAll(RequiredClips, name => !_clips.ContainsKey(name));
+            if (missing.Length > 0)
+            {
+                var available = string.Join(", ", _clips.Keys);
+                throw new InvalidDataException(
+                    $"The rigged model is missing animation clips: {string.Join(", ", missing)}. Available: {available}");
+            }
+
+            if (!_modelGroup.AddNode(attachedRoot))
+                throw new InvalidOperationException("Helix Toolkit rejected the imported character scene node.");
+
+            _scene = importedScene;
+            _loaded = true;
+            return true;
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+            Debug.WriteLine($"Hompike model load failed: {ex}");
+
+            _clips.Clear();
+            _activeClip = null;
+            _activeClipName = null;
+
+            if (attachedRoot is not null)
+            {
+                try
+                {
+                    _modelGroup.RemoveNode(attachedRoot);
+                    attachedRoot.Dispose();
+                }
+                catch (Exception cleanupError)
+                {
+                    Debug.WriteLine($"Hompike model cleanup failed: {cleanupError.Message}");
+                }
+            }
+
+            return false;
+        }
+    }
+
+    public void SetFrame(CharacterFrame frame)
+    {
+        if (!_loaded || _scene is null || _disposed)
+            return;
+
+        var facing = frame.FacingDirection < 0 ? -1f : 1f;
+        if (Math.Abs(facing - _facing) > 0.01f)
+        {
+            _facing = facing;
+            _scene.Root.ModelMatrix = Matrix.Scaling(_facing, 1f, 1f);
+            _scene.Root.UpdateAllTransformMatrix();
+        }
+
+        var requestedClip = frame.State switch
+        {
+            CharacterState.Walking => "Walking",
+            CharacterState.Sitting => "Sitting",
+            CharacterState.Sleeping => "Sleeping",
+            CharacterState.Sniffing => "Sniffing",
+            CharacterState.MouseReaction => "MouseReaction",
+            _ => "Standing"
+        };
+
+        if (string.Equals(requestedClip, _activeClipName, StringComparison.OrdinalIgnoreCase))
+            return;
+
+        if (!_clips.TryGetValue(requestedClip, out var nextClip))
+            return;
+
+        _activeClip = nextClip;
+        _activeClipName = requestedClip;
+        _activeClip.RepeatMode = AnimationRepeatMode.Loop;
+        _activeClip.Reset();
+        _clipStartedAt = Stopwatch.GetTimestamp();
+        _activeClip.Update(_activeClip.StartTime, 1);
+    }
+
+    private void OnRendering(object? sender, EventArgs e)
+    {
+        if (_disposed || !_loaded || _activeClip is null)
+            return;
+
+        var elapsedSeconds = (float)Stopwatch.GetElapsedTime(_clipStartedAt).TotalSeconds;
+        _activeClip.Update(_activeClip.StartTime + elapsedSeconds, 1);
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+            return;
+
+        _disposed = true;
+        CompositionTarget.Rendering -= OnRendering;
+        _activeClip = null;
+
+        if (_scene is not null)
+        {
+            try
+            {
+                _modelGroup.RemoveNode(_scene.Root);
+                _scene.Root.Dispose();
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"Hompike rig disposal warning: {ex.Message}");
+            }
+
+            _scene = null;
+        }
+
+        _modelGroup.Clear();
+        _viewport.Items.Remove(_modelGroup);
+        _effectsManager.Dispose();
+    }
+}
