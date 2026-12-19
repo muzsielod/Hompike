@@ -98,9 +98,9 @@ for kind,side in [("front",1),("front",-1),("hind",1),("hind",-1)]:
         tag='near' if side>0 else 'far'
         upper=f"front_upper_{tag}"; lower=f"front_lower_{tag}"; paw=f"front_paw_{tag}"
         upper_path=[
-            (.98,.88,side*.29,.145,.150),
-            (.995,.75,side*.31,.128,.132),
-            (1.02,.58,side*.32,.108,.112),
+            (.92,.93,side*.28,.205,.190),
+            (.98,.82,side*.30,.180,.170),
+            (1.02,.60,side*.32,.112,.116),
             (1.04,.42,side*.34,.088,.094)]
         lower_path=[
             (1.04,.45,side*.34,.098,.100),
@@ -112,8 +112,8 @@ for kind,side in [("front",1),("front",-1),("hind",1),("hind",-1)]:
         tag='near' if side>0 else 'far'
         upper=f"hind_upper_{tag}"; lower=f"hind_lower_{tag}"; paw=f"hind_paw_{tag}"
         upper_path=[
-            (-1.13,.87,side*.29,.215,.195),
-            (-1.17,.68,side*.30,.195,.178),
+            (-1.12,.93,side*.28,.255,.225),
+            (-1.17,.75,side*.30,.215,.195),
             (-1.30,.52,side*.32,.145,.135),
             (-1.39,.40,side*.34,.098,.101)]
         lower_path=[
@@ -129,11 +129,11 @@ for kind,side in [("front",1),("front",-1),("hind",1),("hind",-1)]:
     # Add a broad, blended shoulder/hip cuff where the leg enters the torso.
     # It overlaps the underside of the body and the first upper-leg section.
     if kind == "front":
-        shoulder_center = (0.99,0.70,side*0.30)
-        shoulder_radii = (0.19,0.21,0.145)
+        shoulder_center = (0.96,0.72,side*0.29)
+        shoulder_radii = (0.24,0.245,0.185)
     else:
-        shoulder_center = (-1.17,0.67,side*0.30)
-        shoulder_radii = (0.23,0.22,0.16)
+        shoulder_center = (-1.17,0.70,side*0.29)
+        shoulder_radii = (0.28,0.25,0.195)
     if kind == "front":
         cuff_weights = [("chest",0.23),("neck",0.29),(upper,0.48)]
     else:
