@@ -13,7 +13,9 @@ using HelixToolkit.SharpDX.Model;
 using HelixToolkit.SharpDX.Model.Scene;
 using HelixToolkit.Wpf.SharpDX;
 using Hompike.App.Domain;
-using SharpDX;
+using NumericsMatrix = System.Numerics.Matrix4x4;
+using NumericsQuaternion = System.Numerics.Quaternion;
+using NumericsVector3 = System.Numerics.Vector3;
 
 namespace Hompike.App.Views;
 
@@ -264,16 +266,20 @@ internal sealed class RiggedDachshundRenderer : IDisposable
             return;
 
         var animatedMatrix = _headNode.ModelMatrix;
-        if (!animatedMatrix.Decompose(out var scale, out var animatedRotation, out var translation))
+        if (!NumericsMatrix.Decompose(
+                animatedMatrix,
+                out var scale,
+                out var animatedRotation,
+                out var translation))
             return;
 
         var lookRotation =
-            Quaternion.RotationAxis(Vector3.UnitZ, _lookPitch) *
-            Quaternion.RotationAxis(Vector3.UnitY, _lookYaw);
+            NumericsQuaternion.CreateFromAxisAngle(NumericsVector3.UnitZ, _lookPitch) *
+            NumericsQuaternion.CreateFromAxisAngle(NumericsVector3.UnitY, _lookYaw);
         _headNode.ModelMatrix =
-            Matrix.Scaling(scale) *
-            Matrix.RotationQuaternion(lookRotation * animatedRotation) *
-            Matrix.Translation(translation);
+            NumericsMatrix.CreateScale(scale) *
+            NumericsMatrix.CreateFromQuaternion(lookRotation * animatedRotation) *
+            NumericsMatrix.CreateTranslation(translation);
 
         _scene.Root.UpdateAllTransformMatrix();
         foreach (var mesh in _skinnedMeshes)
@@ -281,8 +287,13 @@ internal sealed class RiggedDachshundRenderer : IDisposable
             if (!mesh.IsRenderable || mesh.HasBoneGroup || mesh.Bones is null)
                 continue;
 
-            var inverseRootTransform = mesh.TotalModelMatrix.Inverted();
-            Matrix[]? boneMatrices = mesh.BoneMatrices;
+            if (!NumericsMatrix.Invert(mesh.TotalModelMatrix, out var inverseRootTransform))
+            {
+                Debug.WriteLine($"Hompike could not invert the model transform for {mesh.Name}.");
+                continue;
+            }
+
+            NumericsMatrix[]? boneMatrices = mesh.BoneMatrices;
             BoneSkinnedMeshGeometry3D.CreateNodeBasedBoneMatrices(
                 mesh.Bones,
                 ref inverseRootTransform,
