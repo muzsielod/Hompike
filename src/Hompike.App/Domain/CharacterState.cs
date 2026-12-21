@@ -9,6 +9,7 @@ public enum CharacterState
     Sniffing,
     MouseReaction,
     Grooming,
+    LickingMonitor,
     Tracking,
     Digging,
     Stretching,

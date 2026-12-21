@@ -71,6 +71,7 @@ public partial class MainWindow : Window
             {
                 CharacterState.MouseReaction => "Mouse reaction",
                 CharacterState.Grooming => "Grooming / licking",
+                CharacterState.LickingMonitor => "Lick monitor",
                 CharacterState.Tracking => "Scent tracking",
                 CharacterState.Digging => "Digging",
                 CharacterState.Stretching => "Stretching",
@@ -332,8 +333,13 @@ public partial class MainWindow : Window
             return;
 
         var point = e.GetPosition(DogSurface);
-        var normalized = (point.X / Math.Max(1, DogSurface.ActualWidth) - 0.5) * 2.0;
-        _engine.TrackPointer(normalized);
+        var normalizedX = point.X / Math.Max(1, DogSurface.ActualWidth);
+        var normalizedY = point.Y / Math.Max(1, DogSurface.ActualHeight);
+        var horizontal = (normalizedX - 0.72) / 0.28;
+        var vertical = (0.58 - normalizedY) / 0.42;
+        _engine.TrackPointer(
+            Math.Clamp(horizontal, -1.0, 1.0),
+            Math.Clamp(vertical, -1.0, 1.0));
     }
 
     private void Dog_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)

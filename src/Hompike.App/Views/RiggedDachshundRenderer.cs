@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
+using System.Linq;
 using System.Reflection;
 using System.Windows.Media;
 using HelixToolkit.SharpDX;
@@ -33,6 +34,7 @@ internal sealed class RiggedDachshundRenderer : IDisposable
         "Sniffing",
         "MouseReaction",
         "Grooming",
+        "LickingMonitor",
         "Tracking",
         "Digging",
         "Stretching",
@@ -47,13 +49,17 @@ internal sealed class RiggedDachshundRenderer : IDisposable
     private readonly SceneNodeGroupModel3D _modelGroup = new();
     private readonly Dictionary<string, IAnimationUpdater> _clips =
         new(StringComparer.OrdinalIgnoreCase);
+    private readonly List<BoneSkinMeshNode> _skinnedMeshes = new();
 
     private HelixToolkitScene? _scene;
+    private SceneNode? _headNode;
     private IAnimationUpdater? _activeClip;
     private string? _activeClipName;
     private long _activeStateSequence = -1;
     private long _clipStartedAt;
     private float _facing = 1f;
+    private float _lookPitch;
+    private float _lookYaw;
     private bool _loaded;
     private bool _disposed;
 
@@ -116,6 +122,14 @@ internal sealed class RiggedDachshundRenderer : IDisposable
             attachedRoot.Attach(_effectsManager);
             attachedRoot.UpdateAllTransformMatrix();
 
+            _headNode = importer.SceneNodes.FirstOrDefault(node =>
+                string.Equals(node.Name, "head", StringComparison.OrdinalIgnoreCase));
+            if (_headNode is null)
+                throw new InvalidDataException("The rigged model has no animated head node.");
+
+            _skinnedMeshes.Clear();
+            _skinnedMeshes.AddRange(importer.SceneNodes.OfType<BoneSkinMeshNode>());
+
             foreach (var node in importer.SceneNodes)
             {
                 if (node is MaterialGeometryNode geometryNode &&
@@ -156,6 +170,8 @@ internal sealed class RiggedDachshundRenderer : IDisposable
             _clips.Clear();
             _activeClip = null;
             _activeClipName = null;
+            _headNode = null;
+            _skinnedMeshes.Clear();
 
             if (attachedRoot is not null)
             {
@@ -179,6 +195,9 @@ internal sealed class RiggedDachshundRenderer : IDisposable
         if (!_loaded || _scene is null || _disposed)
             return;
 
+        _lookPitch = (float)(frame.LookPitchAngle * Math.PI / 180.0);
+        _lookYaw = (float)(frame.LookYawAngle * frame.FacingDirection * Math.PI / 180.0);
+
         var facing = frame.FacingDirection < 0 ? -1f : 1f;
         if (Math.Abs(facing - _facing) > 0.01f)
         {
@@ -197,6 +216,7 @@ internal sealed class RiggedDachshundRenderer : IDisposable
             CharacterState.Sniffing => "Sniffing",
             CharacterState.MouseReaction => "MouseReaction",
             CharacterState.Grooming => "Grooming",
+            CharacterState.LickingMonitor => "LickingMonitor",
             CharacterState.Tracking => "Tracking",
             CharacterState.Digging => "Digging",
             CharacterState.Stretching => "Stretching",
@@ -225,6 +245,7 @@ internal sealed class RiggedDachshundRenderer : IDisposable
         _activeClip.Reset();
         _clipStartedAt = Stopwatch.GetTimestamp();
         _activeClip.Update(_activeClip.StartTime, 1);
+        ApplyHeadTracking();
     }
 
     private void OnRendering(object? sender, EventArgs e)
@@ -234,6 +255,40 @@ internal sealed class RiggedDachshundRenderer : IDisposable
 
         var elapsedSeconds = (float)Stopwatch.GetElapsedTime(_clipStartedAt).TotalSeconds;
         _activeClip.Update(_activeClip.StartTime + elapsedSeconds, 1);
+        ApplyHeadTracking();
+    }
+
+    private void ApplyHeadTracking()
+    {
+        if (_scene is null || _headNode is null)
+            return;
+
+        var animatedMatrix = _headNode.ModelMatrix;
+        if (!animatedMatrix.Decompose(out var scale, out var animatedRotation, out var translation))
+            return;
+
+        var lookRotation =
+            Quaternion.RotationAxis(Vector3.UnitZ, _lookPitch) *
+            Quaternion.RotationAxis(Vector3.UnitY, _lookYaw);
+        _headNode.ModelMatrix =
+            Matrix.Scaling(scale) *
+            Matrix.RotationQuaternion(lookRotation * animatedRotation) *
+            Matrix.Translation(translation);
+
+        _scene.Root.UpdateAllTransformMatrix();
+        foreach (var mesh in _skinnedMeshes)
+        {
+            if (!mesh.IsRenderable || mesh.HasBoneGroup || mesh.Bones is null)
+                continue;
+
+            var inverseRootTransform = mesh.TotalModelMatrix.Inverted();
+            Matrix[]? boneMatrices = mesh.BoneMatrices;
+            BoneSkinnedMeshGeometry3D.CreateNodeBasedBoneMatrices(
+                mesh.Bones,
+                ref inverseRootTransform,
+                ref boneMatrices);
+            mesh.BoneMatrices = boneMatrices;
+        }
     }
 
     public void Dispose()
@@ -244,6 +299,8 @@ internal sealed class RiggedDachshundRenderer : IDisposable
         _disposed = true;
         CompositionTarget.Rendering -= OnRendering;
         _activeClip = null;
+        _headNode = null;
+        _skinnedMeshes.Clear();
 
         if (_scene is not null)
         {

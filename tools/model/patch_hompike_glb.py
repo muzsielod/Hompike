@@ -209,9 +209,10 @@ replace_once(
 '''    a['front_upper_near']=-17+2*math.sin(t*4.2); a['front_lower_near']=68+3*math.sin(t*4.2)
     a['front_paw_near']=-13''',
 '''    # Flex the near foreleg back toward the chest, not forward in front of the nose.
-    a['front_upper_near']=-13+1.5*math.sin(t*4.2)
-    a['front_lower_near']=-65+3*math.sin(t*4.2)
-    a['front_paw_near']=14''', "back-folded sniff paw")
+    paw_lift=math.sin(math.pi*min(max(t/0.9,0.0),1.0))**2
+    a['front_upper_near']=-2.0-11.0*paw_lift
+    a['front_lower_near']=4.0-69.0*paw_lift
+    a['front_paw_near']=14.0*paw_lift''', "brief sniff paw lift")
 
 replace_once(
 '''def pose_reaction(t):
@@ -368,16 +369,20 @@ replace_once(
     tongue_base=BONE_POS['tongue']-BONE_POS['head']
     head_translations=[]; tongue_translations=[]
     for t in times:
-        if clip_name=="Grooming":
+        if clip_name in ("Grooming","LickingMonitor"):
             envelope=pose_envelope(clip_name,float(t),duration)
             pulse=max(0.0,math.sin(float(t)*8.5))*envelope
+            head_reach=0.18 if clip_name=="Grooming" else 0.07
+            head_lower=0.10 if clip_name=="Grooming" else 0.05
+            tongue_reach=0.13 if clip_name=="Grooming" else 0.22
+            tongue_drop=0.025 if clip_name=="Grooming" else 0.05
             head_translations.extend([
-                head_base[0]-0.18*envelope,
-                head_base[1]-0.10*envelope,
+                head_base[0]-head_reach*envelope,
+                head_base[1]-head_lower*envelope,
                 head_base[2]])
             tongue_translations.extend([
-                tongue_base[0]+0.13*pulse,
-                tongue_base[1]-0.025*pulse,
+                tongue_base[0]+tongue_reach*pulse,
+                tongue_base[1]-tongue_drop*pulse,
                 tongue_base[2]])
         else:
             head_translations.extend(head_base.tolist())
@@ -663,7 +668,22 @@ def pose_poop(t):
     a['tail_3']=14.0
     return a,-0.075
 
-CLIPS={"Standing":(6.4,pose_idle),"Walking":(5.4,pose_walk),"Sitting":(3.2,pose_sit),"Sleeping":(6.0,pose_sleep),"Sniffing":(3.2,pose_sniff),"MouseReaction":(2.4,pose_reaction),"Grooming":(4.0,pose_groom),"Tracking":(4.8,pose_track),"Digging":(2.4,pose_dig),"Stretching":(3.2,pose_stretch),"ShakeOff":(1.8,pose_shake),"EarScratch":(3.0,pose_ear_scratch),"Pee":(4.8,pose_pee),"Poop":(5.2,pose_poop)}''', "potty behavior clips")
+def pose_lick_monitor(t):
+    a={b[0]:0.0 for b in BONES}
+    # Reach the muzzle toward the glass and extend the tongue in short flicks.
+    a['neck']=-14.0+1.5*math.sin(t*2.0)
+    a['head']=-20.0+2.5*math.sin(t*8.5)
+    a['spine_mid']=2.0
+    a['chest']=-4.0
+    a['ear_near']=3.0*math.sin(t*3.0)
+    a['ear_far']=-3.0*math.sin(t*3.0)
+    a['tail_1']=4.0
+    a['tail_2']=7.0+2.0*math.sin(t*3.5)
+    a['tail_3']=9.0+3.0*math.sin(t*3.5+0.4)
+    a['tongue']=12.0+18.0*max(0.0,math.sin(t*8.5))
+    return a,-0.02
+
+CLIPS={"Standing":(6.4,pose_idle),"Walking":(5.4,pose_walk),"Sitting":(3.2,pose_sit),"Sleeping":(6.0,pose_sleep),"Sniffing":(3.2,pose_sniff),"MouseReaction":(2.4,pose_reaction),"Grooming":(4.0,pose_groom),"LickingMonitor":(3.6,pose_lick_monitor),"Tracking":(4.8,pose_track),"Digging":(2.4,pose_dig),"Stretching":(3.2,pose_stretch),"ShakeOff":(1.8,pose_shake),"EarScratch":(3.0,pose_ear_scratch),"Pee":(4.8,pose_pee),"Poop":(5.2,pose_poop)}''', "monitor licking animation")
 
 path.write_text(source, encoding="utf-8")
 print("Patched", path, "with", len(source.splitlines()), "lines")

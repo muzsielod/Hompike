@@ -20,6 +20,7 @@ public sealed class DachshundVisual : Viewport3D
     private readonly Model3DGroup _ears = new();
     private readonly Model3DGroup _tail = new();
     private readonly Model3DGroup _noseGroup = new();
+    private readonly Model3DGroup _tongue = new();
     private readonly List<(Model3DGroup Group, Point3D Pivot, bool Front, bool FarSide)> _legs = new();
     private readonly List<(Model3DGroup Group, Point3D Center)> _eyes = new();
 
@@ -29,6 +30,7 @@ public sealed class DachshundVisual : Viewport3D
     private readonly Material _tan = CreateMaterial(Color.FromRgb(166, 94, 47), 0.18);
     private readonly Material _tanLight = CreateMaterial(Color.FromRgb(190, 119, 65), 0.16);
     private readonly Material _nose = CreateMaterial(Color.FromRgb(13, 14, 17), 0.62);
+    private readonly Material _tongueMaterial = CreateMaterial(Color.FromRgb(190, 75, 96), 0.30);
     private readonly Material _eyeSocket = CreateMaterial(Color.FromRgb(5, 6, 8), 0.36);
     private readonly Material _iris = CreateMaterial(Color.FromRgb(112, 66, 35), 0.48);
     private readonly Material _pupil = CreateMaterial(Color.FromRgb(2, 3, 5), 0.62);
@@ -86,9 +88,16 @@ public sealed class DachshundVisual : Viewport3D
             0, frame.BodyOffset + frame.BodyBob * 0.012, 0));
         _dog.Transform = rootTransform;
 
-        _head.Transform = new RotateTransform3D(
-            new AxisAngleRotation3D(new Vector3D(0, 0, 1), frame.HeadAngle),
-            new Point3D(1.67, 1.38, 0));
+        var headTransform = new Transform3DGroup();
+        headTransform.Children.Add(new RotateTransform3D(
+            new AxisAngleRotation3D(
+                new Vector3D(0, 1, 0),
+                frame.LookYawAngle * frame.FacingDirection),
+            new Point3D(1.67, 1.38, 0)));
+        headTransform.Children.Add(new RotateTransform3D(
+            new AxisAngleRotation3D(new Vector3D(0, 0, 1), frame.HeadAngle + frame.LookPitchAngle),
+            new Point3D(1.67, 1.38, 0)));
+        _head.Transform = headTransform;
 
         _ears.Transform = new RotateTransform3D(
             new AxisAngleRotation3D(new Vector3D(0, 0, 1), frame.EarAngle),
@@ -101,6 +110,11 @@ public sealed class DachshundVisual : Viewport3D
         _noseGroup.Transform = new ScaleTransform3D(
             new Vector3D(frame.NosePulse, frame.NosePulse, frame.NosePulse),
             new Point3D(3.00, 1.16, 0));
+
+        var tongueExtension = Math.Clamp(frame.TongueExtension, 0.0, 1.0);
+        _tongue.Transform = new ScaleTransform3D(
+            new Vector3D(1.0, tongueExtension, 1.0),
+            new Point3D(2.82, 0.93, 0));
 
         foreach (var eye in _eyes)
         {
@@ -241,6 +255,8 @@ public sealed class DachshundVisual : Viewport3D
         ], _tan);
 
         AddEllipsoid(_head, new Point3D(2.48, 0.985, 0), 0.285, 0.075, 0.205, _tanLight);
+        AddEllipsoid(_tongue, new Point3D(2.82, 0.93, 0), 0.16, 0.085, 0.055, _tongueMaterial);
+        _head.Children.Add(_tongue);
 
         // Rounded nose and nostrils. The wider camera view leaves visible margin beyond it.
         AddEllipsoid(_noseGroup, new Point3D(3.015, 1.165, 0), 0.118, 0.092, 0.145, _nose);

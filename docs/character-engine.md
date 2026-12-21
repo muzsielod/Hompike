@@ -20,11 +20,12 @@ The transparent window and viewport are now `300 x 175` device-independent units
 | State | Visual behavior |
 |---|---|
 | Standing | Subtle breathing, blinking, relaxed tail movement |
-| Walking | Diagonal footfall pairs, gentle body bob, head counter-motion and tail follow-through |
+| Walking | Four diagonal footfall cycles, gentle body bob, head counter-motion and tail follow-through; the fallback gait ends on a neutral step |
 | Sitting | Spine lifts from the pelvis, rump lowers, hind legs fold under the body |
 | Sleeping | Slow breathing, closed eyes and gently tucked legs |
-| Sniffing | Nose lifts into the air, one forepaw rises, and the nose pulses subtly |
-| Mouse reaction | Curious head movement, ear response and an irregular tail wag |
+| Sniffing | Nose lifts into the air, one forepaw lifts briefly then settles, and the nose pulses subtly |
+| Mouse reaction | Head tracks the pointer, with ear response and an irregular tail wag |
+| Lick monitor | Lowers the muzzle toward the screen and flicks the tongue |
 
 The autonomous scheduler chooses weighted idle behaviors. Walking is excluded when wandering is paused. Mouse entry and clicks temporarily override the current state. The tray menu's **Preview animation** submenu exposes every current state directly.
 

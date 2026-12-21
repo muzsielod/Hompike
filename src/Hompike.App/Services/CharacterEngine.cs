@@ -16,7 +16,10 @@ public sealed class CharacterEngine : IDisposable
     private long _stateSequence;
     private double _stateAge;
     private double _stateDuration = 3.2;
-    private double _lookDirection;
+    private double _lookHorizontal;
+    private double _lookVertical;
+    private double _lookTargetHorizontal;
+    private double _lookTargetVertical;
     private double _phase;
     private double _direction = 1;
     private bool _movementEnabled = true;
@@ -51,10 +54,17 @@ public sealed class CharacterEngine : IDisposable
 
     public void ReverseDirection() => _direction *= -1;
 
-    public void TrackPointer(double normalizedHorizontalPosition) =>
-        _lookDirection = Math.Clamp(normalizedHorizontalPosition, -1, 1);
+    public void TrackPointer(double normalizedHorizontalPosition, double normalizedVerticalPosition)
+    {
+        _lookTargetHorizontal = Math.Clamp(normalizedHorizontalPosition, -1, 1);
+        _lookTargetVertical = Math.Clamp(normalizedVerticalPosition, -1, 1);
+    }
 
-    public void PointerLeft() => _lookDirection *= 0.35;
+    public void PointerLeft()
+    {
+        _lookTargetHorizontal = 0;
+        _lookTargetVertical = 0;
+    }
 
     public void ReactToMouse() => EnterState(CharacterState.MouseReaction, 2.4);
 
@@ -80,6 +90,10 @@ public sealed class CharacterEngine : IDisposable
         _phase += delta;
         _stateAge += delta;
 
+        var lookEase = 1.0 - Math.Exp(-delta * 9.0);
+        _lookHorizontal += (_lookTargetHorizontal - _lookHorizontal) * lookEase;
+        _lookVertical += (_lookTargetVertical - _lookVertical) * lookEase;
+
         if (_stateAge >= _stateDuration)
             ChooseNextState();
 
@@ -103,6 +117,7 @@ public sealed class CharacterEngine : IDisposable
             < 0.88 => CharacterState.Poop,
             < 0.93 => CharacterState.ShakeOff,
             < 0.97 => CharacterState.Sleeping,
+            < 0.985 => CharacterState.LickingMonitor,
             _ => CharacterState.Standing
         };
 
@@ -118,6 +133,7 @@ public sealed class CharacterEngine : IDisposable
         CharacterState.Sniffing => 3.2,
         CharacterState.MouseReaction => 2.4,
         CharacterState.Grooming => 4.0,
+        CharacterState.LickingMonitor => 3.6,
         CharacterState.Tracking => 4.8,
         CharacterState.Digging => 2.4,
         CharacterState.Stretching => 3.2,
@@ -140,7 +156,9 @@ public sealed class CharacterEngine : IDisposable
     {
         var t = _stateAge;
         var bodyBob = 0.0;
-        var headAngle = _lookDirection * 4.0;
+        var headAngle = 0.0;
+        var lookPitchAngle = _lookVertical * 12.0;
+        var lookYawAngle = _lookHorizontal * 24.0;
         var earAngle = 0.0;
         var tailAngle = 2.0;
         var frontLegSwing = 0.0;
@@ -150,6 +168,7 @@ public sealed class CharacterEngine : IDisposable
         var bodyOffset = 0.0;
         var frontLegLiftAngle = 0.0;
         var nosePulse = 1.0;
+        var tongueExtension = 0.0;
         var horizontalDelta = 0.0;
         var eyesClosed = false;
         var showSleepZ = false;
@@ -159,19 +178,19 @@ public sealed class CharacterEngine : IDisposable
             case CharacterState.Standing:
                 // Quiet breathing, an occasional blink and a relaxed tail.
                 bodyBob = 0.20 + Math.Sin(_phase * 1.7) * 0.22;
-                headAngle = _lookDirection * 4.0 + Math.Sin(_phase * 0.8) * 0.7;
+                headAngle = Math.Sin(_phase * 0.8) * 0.7;
                 earAngle = Math.Sin(_phase * 1.2) * 1.2;
                 tailAngle = 3.0 + Math.Sin(_phase * 1.5) * 3.5;
                 eyesClosed = Math.Sin(_phase * 0.9) > 0.998;
                 break;
 
             case CharacterState.Walking:
-                // A slow diagonal four-beat/trot cycle. Near and far legs are
-                // mirrored by the renderer to create diagonal footfall pairs.
-                var gait = t * 7.0;
+                // Match the rigged clip's four strides over this state's 5.4 seconds,
+                // so the procedural fallback returns to a neutral step at transitions.
+                var gait = (2.0 * Math.PI / 1.35) * t;
                 var stride = Math.Sin(gait);
                 bodyBob = 0.35 + (0.5 - 0.5 * Math.Cos(gait * 2.0)) * 0.72;
-                headAngle = -1.0 + _lookDirection * 3.5 + Math.Sin(gait + 0.45) * 1.3;
+                headAngle = -1.0 + Math.Sin(gait + 0.45) * 1.3;
                 earAngle = Math.Sin(gait + 1.0) * 3.5;
                 tailAngle = 5.0 + Math.Sin(gait * 0.72 + 0.5) * 10.0;
                 frontLegSwing = stride * 17.0;
@@ -186,7 +205,7 @@ public sealed class CharacterEngine : IDisposable
                 bodySquash = 0.97;
                 bodyTilt = 12.0;
                 bodyOffset = -0.045;
-                headAngle = -2.0 + _lookDirection * 3.0;
+                headAngle = -2.0;
                 earAngle = Math.Sin(t * 1.4) * 1.2;
                 tailAngle = 4.0 + Math.Sin(t * 2.0) * 3.0;
                 hindLegSwing = 3.0;
@@ -207,11 +226,13 @@ public sealed class CharacterEngine : IDisposable
 
             case CharacterState.Sniffing:
                 // Curious upward scenting: nose high, with one forepaw lifted
-                // briefly as the dog balances and samples the air.
+                // briefly as the dog balances, then set back down.
                 bodyBob = 0.16 + Math.Sin(t * 3.8) * 0.15;
-                headAngle = 28.0 + Math.Sin(t * 4.8) * 2.5 + _lookDirection * 1.5;
+                headAngle = 28.0 + Math.Sin(t * 4.8) * 2.5;
                 earAngle = Math.Sin(t * 4.0 + 0.8) * 2.8;
-                frontLegLiftAngle = 48.0 + Math.Sin(t * 4.2) * 4.0;
+                var pawLiftProgress = Math.Clamp(t / 0.9, 0.0, 1.0);
+                var pawLiftPulse = Math.Sin(Math.PI * pawLiftProgress);
+                frontLegLiftAngle = 20.0 * pawLiftPulse * pawLiftPulse;
                 nosePulse = 1.0 + Math.Sin(t * 7.5) * 0.035;
                 tailAngle = 3.0 + Math.Sin(t * 1.3) * 2.5;
                 break;
@@ -227,6 +248,18 @@ public sealed class CharacterEngine : IDisposable
                 tailAngle = 12.0 + Math.Sin(t * 4.0) * 5.0;
                 frontLegSwing = -5.0;
                 hindLegSwing = 5.0;
+                tongueExtension = Math.Max(0.0, Math.Sin(t * 8.5)) * 0.45;
+                break;
+
+            case CharacterState.LickingMonitor:
+                // Lean toward the screen and use short, repeated tongue flicks.
+                bodyBob = 0.05 + Math.Sin(t * 2.0) * 0.04;
+                bodyTilt = -4.0;
+                bodyOffset = -0.02;
+                headAngle = -20.0 + Math.Sin(t * 8.5) * 2.5;
+                earAngle = Math.Sin(t * 3.0) * 2.0;
+                tailAngle = 8.0 + Math.Sin(t * 3.5) * 5.0;
+                tongueExtension = Math.Max(0.0, Math.Sin(t * 8.5));
                 break;
 
             case CharacterState.Tracking:
@@ -307,9 +340,9 @@ public sealed class CharacterEngine : IDisposable
                 break;
 
             case CharacterState.MouseReaction:
-                // A curious head turn and a brief, irregular tail wag.
-                bodyBob = 0.22 + Math.Abs(Math.Sin(t * 4.0)) * 0.55;
-                headAngle = -2.0 + _lookDirection * 5.0 + Math.Sin(t * 3.8) * 1.6;
+                // Keep the body settled while the head and tail respond to attention.
+                bodyBob = 0.18 + Math.Sin(t * 2.8) * 0.10;
+                headAngle = -2.0 + Math.Sin(t * 3.8) * 1.6;
                 earAngle = Math.Sin(t * 6.0) * 4.0;
                 tailAngle = 4.0 + Math.Sin(t * 9.0) * 15.0;
                 frontLegSwing = Math.Sin(t * 4.0) * 3.0;
@@ -341,12 +374,15 @@ public sealed class CharacterEngine : IDisposable
             bodyOffset *= envelope;
             frontLegLiftAngle *= envelope;
             nosePulse = 1.0 + (nosePulse - 1.0) * envelope;
+            tongueExtension *= envelope;
         }
 
         FrameUpdated?.Invoke(new CharacterFrame(
             State,
             bodyBob,
             headAngle,
+            lookPitchAngle,
+            lookYawAngle,
             earAngle,
             tailAngle,
             frontLegSwing,
@@ -356,6 +392,7 @@ public sealed class CharacterEngine : IDisposable
             bodyOffset,
             frontLegLiftAngle,
             nosePulse,
+            tongueExtension,
             horizontalDelta,
             _direction,
             eyesClosed,

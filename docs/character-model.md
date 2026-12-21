@@ -9,8 +9,8 @@ The surface is skinned to the existing 23-joint armature. Skin influences blend 
 The asset also includes:
 - PBR materials for the black coat, tan points, eyes, nose, ears and small crown fleck.
 - Embedded coat base-colour, tangent normal and metallic/roughness textures.
-- Twelve named clips: Standing, Walking, Sitting, Sleeping, Sniffing, MouseReaction, Grooming, Tracking, Digging, Stretching, ShakeOff and EarScratch.
-- A low, ground-covering four-cycle gait and neutral-pose envelopes for action clips.
+- Fifteen named clips: Standing, Walking, Sitting, Sleeping, Sniffing, MouseReaction, Grooming, LickingMonitor, Tracking, Digging, Stretching, ShakeOff, EarScratch, Pee and Poop.
+- A low, ground-covering four-cycle gait and neutral-pose envelopes for action clips; the sniff clip includes a brief forepaw lift that settles into a planted stance.
 
 The model remains a deterministic procedural smooth-mesh foundation, not a claim of final photorealism.
 
