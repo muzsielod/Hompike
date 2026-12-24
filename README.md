@@ -67,7 +67,7 @@ GitHub Actions also builds and publishes the Windows x64 application on pushes a
 
 ## License
 
-GPL-2.0-or-later.
+GPL-2.0-or-later. See [LICENSE](LICENSE) for the full text and [DISCLAIMER.md](DISCLAIMER.md) for project-specific limitations.
 
 
 ## Behavior and animation
